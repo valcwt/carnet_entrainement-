@@ -24,12 +24,13 @@ const B7_BANDS = { id: "b7b", start: "2026-11-16", plan: [{ dow: 0, k: "BSA" }, 
   sessions: { BSA: { short: "Big Seven A", kind: "renfo" }, Q: { short: "Fractionné", kind: "run" }, BSB: { short: "Big Seven B", kind: "renfo" }, E: { short: "Endurance", kind: "run" } } };
 const B7_BODY = { ...B7_BANDS, id: "b7n", plan: [{ dow: 0, k: "BNA" }, { dow: 2, k: "Q" }, { dow: 4, k: "BNB" }, { dow: 6, k: "E" }],
   sessions: { BNA: { short: "Big Seven A", kind: "renfo" }, Q: { short: "Fractionné", kind: "run" }, BNB: { short: "Big Seven B", kind: "renfo" }, E: { short: "Endurance", kind: "run" } } };
+const FB3 = { id: "fb3", start: "2026-11-23", plan: [{ dow: 0, k: "FA" }, { dow: 2, k: "FB" }, { dow: 4, k: "FC" }],
+  sessions: { FA: { short: "Full Body A", kind: "renfo" }, FB: { short: "Full Body B", kind: "renfo" }, FC: { short: "Full Body C", kind: "renfo" } } };
 // séance prévue aujourd'hui : { label, kind, keys } ou null. dowJs : 0 = dimanche ; dans les programmes, 0 = lundi.
 export function plannedToday(settings, date, dowJs) {
   const list = Array.isArray(settings?.programs) ? settings.programs : [];
-  const act = settings?.activeProgram || "b7b";
-  const prog = act === "b7n" ? { ...B7_BODY, start: settings?.b7bStart || B7_BODY.start }
-    : list.find((p) => p && p.id === act && !["b7", "att", "w30", "b7b", "b7n"].includes(p.id)) || { ...B7_BANDS, start: settings?.b7bStart || B7_BANDS.start };
+  const act = settings?.activeProgram || "fb3";
+  const prog = list.find((p) => p && p.id === act && !["b7", "att", "w30", "b7b", "b7n", "fb3"].includes(p.id)) || { ...FB3, start: settings?.fbStart || FB3.start };
   if (prog.start && date < prog.start) return null;
   const dow = (dowJs + 6) % 7, item = (prog.plan || []).find((x) => Number(x.dow) === dow);
   const ses = item && prog.sessions?.[item.k];

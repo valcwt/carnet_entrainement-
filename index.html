@@ -1317,6 +1317,7 @@ function normalizeSettings(s){
   }
   if(!Array.isArray(o.plans)||!o.plans.length) o.plans = defaultSettings().plans;
   if(!Array.isArray(o.templates)) o.templates = defaultSettings().templates;
+  if(!o.fbV1){ o.activeProgram="fb3"; o.fbStart="2026-11-23"; o.fbV1=true; o.b7bV1=true; o.w30V1=true; o.w30V2=true; }
   if(!o.b7bV1){ o.activeProgram="b7b"; o.b7bStart="2026-11-16"; o.b7bV1=true; o.w30V1=true; o.w30V2=true; }
   if(!o.w30V1){ o.activeProgram="w30"; o.w30V1=true; o.wodProgV1=true; }
   if(!o.w30V2){ o.w30Start="2026-11-23"; o.w30V2=true; } // le 30 WOD démarre le lundi 23 novembre
@@ -2739,9 +2740,40 @@ function w30Program(){ return {id:"w30", builtin:true, name:"30 WOD · 8 semaine
   plan:[{dow:0,k:"D1"},{dow:1,k:"D2"},{dow:3,k:"D3"},{dow:5,k:"D4"}], extra:[], weekTargets:{8:{r:2,c:0}}}; }
 // programmes proposés : le 30 WOD + les programmes perso (Big Seven et Attilius retirés, leurs séances restent lisibles dans l'historique)
 // programmes proposés : Big Seven bandes et sans matériel (+ programmes perso). Les anciens (Big Seven charges, Attilius, 30 WOD) restent lisibles dans l'historique.
-const programs = () => [b7BandsProgram(), b7BodyProgram(), ...((S && Array.isArray(S.programs)) ? S.programs.filter(p=>p && !["b7","att","w30","b7b","b7n"].includes(p.id)) : [])];
-const activeProgram = () => programs().find(p=>p.id===(S?.activeProgram||"b7b")) || b7BandsProgram();
-const LEGACY_SES = () => { const o={...w30Program().sessions}; Object.entries(B7_BUILTIN).forEach(([k,v])=>{ if(!v.free) o[k]=v; }); (S?.programs||[]).forEach(p=>Object.assign(o, p?.sessions||{})); return o; };
+
+// ---- Programme Full Body · 3 séances / semaine (lundi A, mercredi B, vendredi C)
+const FBX = (id,name,sets,lo,hi,rest,o={}) => ({id, name, sets, lo, hi:hi??lo, rest, ...o});
+const FB_SES = {
+  FA:{label:"Full Body A", short:"Séance A", kind:"renfo", note:"Échauffement progressif sur le squat. Garde 1–2 reps en réserve, pas d'échec systématique.", ex:[
+    FBX("squat","Squat",4,8,12,150,{tip:"Charge où 12 reps est vraiment dur."}),
+    FBX("rdl_db","Soulevé de terre jambes tendues (RDL) haltères",3,10,12,150,{tip:"Hanches en arrière, dos neutre."}),
+    FBX("db_bench","Développé couché haltères",4,10,12,90),
+    FBX("db_row","Rowing haltère sur banc (par bras)",4,10,12,75),
+    FBX("lateral","Élévations latérales",4,15,15,60,{tip:"Léger, sans élan, descente contrôlée."}),
+    FBX("crunch","Crunch au sol",3,15,15,60,{bw:true})]},
+  FB:{label:"Full Body B", short:"Séance B", kind:"renfo", note:"Soulevé de terre en premier, bien échauffé. 2–3 min de repos sur les gros mouvements.", ex:[
+    FBX("deadlift","Soulevé de terre barre",4,6,8,180,{tip:"Dos neutre, barre collée aux jambes."}),
+    FBX("bulgare","Fentes bulgares (par jambe)",3,10,10,120),
+    FBX("ohp","Développé militaire barre",4,8,10,150,{tip:"Gainage serré, évite de cambrer."}),
+    FBX("pullup","Tractions (ou rowing barre)",4,5,12,120,{tip:"Au max à chaque série. Charge = lest (0 au poids du corps)."}),
+    FBX("dips","Dips",3,8,12,90,{tip:"Buste droit, descente à 90°, lester au-delà de 12 reps."}),
+    FBX("curl_incl","Curl incliné supination",3,12,15,60)]},
+  FC:{label:"Full Body C", short:"Séance C", kind:"renfo", note:"Superset en fin de séance : 12 curls puis 45 s de gainage, sans pause, 3 tours.", ex:[
+    FBX("squat","Squat",3,10,12,150,{tip:"Charge où 12 reps est vraiment dur."}),
+    FBX("hip_thrust","Hip thrust haltère",3,12,12,120),
+    FBX("db_bench","Développé couché haltères",3,10,12,90),
+    FBX("bb_row","Rowing barre",4,10,10,90),
+    FBX("lateral","Élévations latérales",4,15,15,60,{tip:"Léger, sans élan, descente contrôlée."}),
+    FBX("curl_db","Superset · curl haltères",3,12,12,10,{tip:"Enchaîne directement avec le gainage."}),
+    FBX("plank","Superset · gainage",3,45,45,60,{time:true})]},
+};
+const FB_RULES = ["Progression : haut de la fourchette sur toutes les séries → <b>+charge</b> la séance suivante.","Repos : <b>2–3 min</b> jambes et gros mouvements, <b>60–90 s</b> le reste.","Garde 1–2 reps en réserve, pas d'échec systématique.","Élévations latérales : léger, sans élan, descente contrôlée.","Dips : buste droit, descente à 90°, lester au-delà de 12 reps.","Squat : charge où 12 reps est vraiment dur.","Semaine allégée (<b>moitié des séries</b>) toutes les 6 à 8 semaines.","Objectif 8 semaines : <b>3 séances chaque semaine</b>, sans rien ajouter."];
+function fbProgram(){ return {id:"fb3", builtin:true, name:"Full Body · 3 séances", tag:"Musculation · 8 semaines", desc:"Lundi A, mercredi B, vendredi C. Objectif 8 semaines : 3 séances chaque semaine, sans rien ajouter. Tes courses restent notées à part avec + Course.", start:S?.fbStart || "2026-11-23", deloadEvery:7, rules:FB_RULES,
+  sessions:FB_SES, plan:[{dow:0,k:"FA"},{dow:2,k:"FB"},{dow:4,k:"FC"}], extra:[]}; }
+// programme proposé : Full Body 3 séances (+ programmes perso). Les anciens (Big Seven, Attilius, 30 WOD, bandes) restent lisibles dans l'historique.
+const programs = () => [fbProgram(), ...((S && Array.isArray(S.programs)) ? S.programs.filter(p=>p && !["b7","att","w30","b7b","b7n","fb3"].includes(p.id)) : [])];
+const activeProgram = () => programs().find(p=>p.id===(S?.activeProgram||"fb3")) || fbProgram();
+const LEGACY_SES = () => { const o={...w30Program().sessions, ...b7BandsProgram().sessions, ...b7BodyProgram().sessions}; Object.entries(B7_BUILTIN).forEach(([k,v])=>{ if(!v.free) o[k]=v; }); (S?.programs||[]).forEach(p=>Object.assign(o, p?.sessions||{})); return o; };
 // Une séance de remplacement compte pour ce qu'elle est vraiment (un vélo n'est pas un renfo) :
 // la séance prévue est seulement « excusée » (plus de « pas notée », pas de rappel, série non cassée).
 const kindOf = x => B7[x.b7]?.kind;
@@ -2774,7 +2806,9 @@ function applyProgram(){
   B7_KINDS = [...order, ...(P.extra||[]), "R", "X"].filter(k=>B7[k]);
   B7_START = P.start || mondayOf(todayIso());
   if($("#b7Name")){ $("#b7Name").textContent=P.name; $("#b7Tag").textContent=P.tag||"Mon programme"; $("#b7Desc").textContent=P.desc||""; }
-  $$('details.fold[data-fold="deplacement"],details.fold[data-fold="regles"]').forEach(d=>d.hidden=P.id!=="b7");
+  $$('details.fold[data-fold="deplacement"]').forEach(d=>d.hidden=P.id!=="b7");
+  const rg=$('details.fold[data-fold="regles"]'); if(rg){ rg.hidden = !(P.id==="b7" || P.rules);
+    if(P.rules){ rg.querySelector(".b7-rules").innerHTML = P.rules.map(x=>`<li>${x}</li>`).join(""); rg.querySelector("summary small").textContent="progression, repos, charges"; } }
   if(b7Kind && !B7_KINDS.includes(b7Kind)) b7Kind=null;
 }
 let b7RepPreset = null; // séance prévue à remplacer (choisie depuis « Remplacer par une autre activité »)
@@ -2845,7 +2879,7 @@ function renderB7(){
   const pd=pausedDays(mon);
   if(pd) { $("#b7WeekHint").textContent = `⏸ ${pd===7?"Semaine en pause":`${pd} jour${pd>1?"s":""} en pause cette semaine`} : rien à rattraper.${nR+nC+nX?` Séances notées quand même : ${nR+nC+nX+nW}${km?` · ${fmtNum(km,1)} km`:""}.`:""}`; }
   else if(t<B7_START) $("#b7WeekHint").textContent = `Le programme démarre le lundi ${fmtShort(B7_START).replace(/\.$/,"")}. D'ici là, séances libres : note-les avec + Séance ou + Course.`;
-  else $("#b7WeekHint").textContent = `${TGT(mon).adj?"Semaine ajustée · ":""}Cette semaine : ${nR}/${TGT(mon).r} ${forceLbl()==="Renfo"?"renfo":forceLbl()}${TGT(mon).c?` · ${nC}/${TGT(mon).c} course${TGT(mon).c>1?"s":""}`:nC?` · ${nC} course${nC>1?"s":""}`:""}${km?` · ${fmtNum(km,1)} km`:""}${nW&&forceLbl()==="Renfo"?` (dont ${nW} WOD)`:""}${nX?` · ${nX} autre${nX>1?"s":""} séance${nX>1?"s":""}`:""}${wn>1&&(wn-1)%5===0?" · semaine allégée conseillée (30 à 40 % de séries en moins)":""}${nRep?` · ${nRep} séance${nRep>1?"s":""} remplacée${nRep>1?"s":""} (non comptée${nRep>1?"s":""} comme ${nRep>1?"prévues":"prévue"})`:""}${(n=>n?` · ${n} reportée${n>1?"s":""} à la semaine pro`:"")(moved().filter(x=>x.from===mon).length)}${(n=>n?` · dont ${n} reportée${n>1?"s":""} de la semaine dernière`:"")(carriedIn(mon).length)}.`;
+  else $("#b7WeekHint").textContent = `${TGT(mon).adj?"Semaine ajustée · ":""}Cette semaine : ${nR}/${TGT(mon).r} ${forceLbl()==="Renfo"?"renfo":forceLbl()}${TGT(mon).c?` · ${nC}/${TGT(mon).c} course${TGT(mon).c>1?"s":""}`:nC?` · ${nC} course${nC>1?"s":""}`:""}${km?` · ${fmtNum(km,1)} km`:""}${nW&&forceLbl()==="Renfo"?` (dont ${nW} WOD)`:""}${nX?` · ${nX} autre${nX>1?"s":""} séance${nX>1?"s":""}`:""}${(de=>wn>1&&(wn-1)%de===0?` · semaine allégée conseillée (${activeProgram().id==="fb3"?"moitié des séries":"30 à 40 % de séries en moins"})`:"")(activeProgram().deloadEvery||5)}${nRep?` · ${nRep} séance${nRep>1?"s":""} remplacée${nRep>1?"s":""} (non comptée${nRep>1?"s":""} comme ${nRep>1?"prévues":"prévue"})`:""}${(n=>n?` · ${n} reportée${n>1?"s":""} à la semaine pro`:"")(moved().filter(x=>x.from===mon).length)}${(n=>n?` · dont ${n} reportée${n>1?"s":""} de la semaine dernière`:"")(carriedIn(mon).length)}.`;
   renderWeekAdj(mon); $("#weekAdj").hidden = t<B7_START;
   if(!b7Kind) b7Open($("#b7Date").value || t, null, true);
   renderB7Hist(); renderStrength(); renderRace(); renderB7Recent(); renderRunPlan(); renderKm();
@@ -3432,7 +3466,7 @@ function renderProgLib(){
     Object.entries(src.sessions||{}).forEach(([k,v])=>{ const nk="c"+uid(); map[k]=nk; ses[nk]=v; });
     openPgEdit({id:null, name:src.name+" (perso)", tag:src.tag||"", desc:src.desc||"", start:mondayOf(todayIso())<src.start?src.start:addDays(mondayOf(todayIso()),7), sessions:ses, plan:(src.plan||[]).map(x=>({dow:x.dow,k:map[x.k]})).filter(x=>x.k)}); });
   $$("#progList [data-pdel]").forEach(b=>b.onclick=async()=>{ const p=programs().find(x=>x.id===b.dataset.pdel); if(!p||!confirm(`Supprimer le programme « ${p.name} » ? Les séances déjà notées restent dans ton historique.`)) return;
-    S.programs=(S.programs||[]).filter(x=>x.id!==p.id); if(S.activeProgram===p.id) S.activeProgram="b7b"; await afterProgChange(); });
+    S.programs=(S.programs||[]).filter(x=>x.id!==p.id); if(S.activeProgram===p.id) S.activeProgram="fb3"; await afterProgChange(); });
 }
 async function useProgram(id){
   const p=programs().find(x=>x.id===id); if(!p) return;
@@ -3854,7 +3888,7 @@ const AN = (()=>{
   const RULES=[
     [/burpee/,"burpee"],[/jumping jack|jacks/,"jacks"],[/corde|double under|sauts? à la corde/,"rope"],[/high knee|montée de genou/,"knees"],
     [/mountain/,"climber"],[/planche dynamique|plank up/,"updown"],[/planche latérale|side plank/,"sideplank"],[/planche|gainage/,"plank"],
-    [/levés? de bassin|relevés? de bassin|pont fessier|leg curl/,"bridge"],[/rotation du buste/,"rotation"],[/sauts? groupés|sauts? mogul/,"jumpsquat"],[/chandelle/,"vup"],
+    [/levés? de bassin|relevés? de bassin|pont fessier|leg curl|hip thrust/,"bridge"],[/rotation du buste/,"rotation"],[/sauts? groupés|sauts? mogul/,"jumpsquat"],[/chandelle/,"vup"],
     [/swing/,"swing"],[/clean/,"clean"],[/floor press|développé couché/,"floorpress"],[/thruster/,"thruster"],[/shoulder press|développé épaules|développé militaire/,"press"],
     [/deadlift sumo|squats? sumo/,"sumo"],[/good morning/,"hinge"],[/roumain|deadlift|soulevé/,"deadlift"],
     [/row assis|rowing assis/,"row_seat"],[/rowing debout|row debout/,"row_stand"],[/row|rowing|tirage horizontal/,"row"],
