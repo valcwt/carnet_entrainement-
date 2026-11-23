@@ -325,6 +325,14 @@ details.addform>summary,details.more>summary,.addlink{color:var(--accent)}
 .rec em{font-style:normal;font-size:.8rem;color:var(--muted)}
 /* écran du code */
 body.booting .wrap,body.locked .wrap{visibility:hidden}
+.splash{position:fixed;inset:0;z-index:200;background:#07090B;display:flex;align-items:center;justify-content:center;transition:opacity .35s ease}
+.splash.out{opacity:0;pointer-events:none}
+.splash canvas{position:absolute;inset:0;width:100%;height:100%}
+.splash-t{position:relative;margin-top:62vh;text-align:center;opacity:0;transform:scale(.85);transition:opacity .3s ease,transform .45s cubic-bezier(.2,1.6,.4,1)}
+.splash-t.on{opacity:1;transform:none}
+.splash-t b{display:block;font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:800;font-size:3.4rem;letter-spacing:.02em;color:#F3F5F7;line-height:1}
+.splash-t b em{color:var(--accent)}
+.splash-t span{display:block;margin-top:6px;color:#8D97A3;font-weight:600;letter-spacing:.18em;text-transform:uppercase;font-size:.75rem}
 body.booting{background:radial-gradient(120% 60% at 50% 0%,rgba(198,244,50,.10),transparent 60%),var(--bg)}
 .lock{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px));
   background:radial-gradient(120% 60% at 50% 0%,rgba(198,244,50,.13),transparent 60%),var(--bg)}
@@ -708,6 +716,7 @@ nav.bottom-nav{display:none}
 </style>
 </head>
 <body class="booting">
+<div class="splash" id="splash" aria-hidden="true"><canvas id="splashCv"></canvas><div class="splash-t"><b>LE <em>CARNET</em></b><span>On s'y remet.</span></div></div>
 <div class="exdemo" id="exDemo" hidden><div class="exdemo-card" role="dialog" aria-modal="true" aria-labelledby="exDemoTitle">
   <button type="button" class="exdemo-x" id="exDemoClose" aria-label="Fermer">✕</button>
   <canvas id="exDemoCv" aria-hidden="true"></canvas>
@@ -3882,6 +3891,8 @@ const AN = (()=>{
   def("abduct",[P({}),P({ta:-30,sa:-30})],{front:true});
   def("walk",[P({ta:-15,sa:-15,tb:15,sb:15,ua:15,ub:-15}),P({ta:15,sa:15,tb:-15,sb:-15,ua:-15,ub:15})]);
   def("pallof",[P({ua:30,fa:90,ub:25,fb:85}),P({ua:88,fa:90,ub:85,fb:88})],{prop:"bandSide",slow:true});
+  // ouverture de l'app : accroupi poings serrés → debout, bras fléchis vers l'extérieur
+  def("powerup",[P({t:24,ua:-30,fa:45,ub:-36,fb:40,ta:70,sa:-12,tb:52,sb:-30}),P({t:-4,hd:-8,ua:-60,fa:120,ub:-62,fb:118,ta:14,sa:4,tb:-14,sb:-4})]);
   def("thruster",[P({t:38,ua:-30,fa:175,ub:-35,fb:170,ta:82,sa:-18,tb:78,sb:-22}),P({ua:178,fa:178,ub:175,fb:176})],{prop:"band"});
   def("rotation",[P({ua:60,fa:80,ub:55,fb:75}),P({ua:110,fa:120,ub:105,fb:115})],{prop:"bandSide"});
   // correspondance nom d'exercice → mouvement
@@ -3900,16 +3911,17 @@ const AN = (()=>{
     [/mollet/,"calf"],[/chaise contre|^chaise/,"wallsit"],[/monter sur une chaise|step/,"step"],[/abduction|pas chassés|monster walk/,"abduct"],[/pallof/,"pallof"],[/patineur/,"skater"],[/kickback fessier/,"birddog"],[/levés? de jambes|ciseaux|triangles/,"vup"]];
   const find=name=>{ const n=String(name||"").toLowerCase(); for(const [re,id] of RULES) if(re.test(n)) return id; return null; };
   // dessin
-  function draw(ctx, id, time, col){
+  function draw(ctx, id, time, col, opt={}){
     const m=M[id]; if(!m) return; const W=ctx.canvas.width, H=ctx.canvas.height, sc=Math.min(W/200,H/150);
     const dur=m.fast?0.45:m.slow?1.6:0.95, n=m.frames.length, seg=(time/dur)%(m.frames.length>2?n:2);
     let i=Math.floor(seg), k=seg-i; let a=m.frames[i%n], b=m.frames[(i+1)%n];
     if(n===2){ if(i===1){ a=m.frames[1]; b=m.frames[0]; } }
     k=k<0.5?2*k*k:1-Math.pow(-2*k+2,2)/2; // ease in-out
-    const p=mix(a,b,k), J=joints(p);
-    ctx.save(); ctx.clearRect(0,0,W,H); ctx.translate((W-200*sc)/2,(H-150*sc)/2); ctx.scale(sc,sc);
+    if(opt.at!=null){ a=m.frames[0]; b=m.frames[1]; k=opt.at; }
+    const p=mix(a,b,k); if(opt.dx) p.x+=opt.dx; const J=joints(p);
+    ctx.save(); if(!opt.noClear) ctx.clearRect(0,0,W,H); if(!opt.raw){ ctx.translate((W-200*sc)/2,(H-150*sc)/2); ctx.scale(sc,sc); }
     ctx.lineCap="round"; ctx.lineJoin="round";
-    ctx.strokeStyle=col.line; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(10,139.5); ctx.lineTo(190,139.5); ctx.stroke();
+    if(!opt.noGround){ ctx.strokeStyle=col.line; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(10,139.5); ctx.lineTo(190,139.5); ctx.stroke(); }
     // accessoires derrière
     const pr=m.prop;
     ctx.strokeStyle=col.prop; ctx.fillStyle=col.prop; ctx.lineWidth=3;
@@ -4192,6 +4204,56 @@ function renderAll(reloadForm){
   else renderWeek();
   renderOthers();
 }
+
+/* ---------- animation d'ouverture : le bonhomme charge son énergie (≈ 2,4 s, touche pour passer) ---------- */
+(function splash(){
+  const el=$("#splash"); if(!el) return;
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let shown=false; try{ shown = sessionStorage.getItem("carnet-splash")==="1"; sessionStorage.setItem("carnet-splash","1"); }catch(e){}
+  if(reduce || shown || typeof AN==="undefined"){ el.remove(); return; }
+  const cv=$("#splashCv"), dpr=Math.min(3,window.devicePixelRatio||1); let W=0,H=0;
+  const size=()=>{ W=cv.clientWidth; H=cv.clientHeight; cv.width=W*dpr; cv.height=H*dpr; }; size();
+  const X=cv.getContext("2d"), acc=css("--accent")||"#C6F432", hot=css("--train")||"#FF7A3D";
+  const parts=[], rocks=[...Array(9)].map((_,i)=>({x:(Math.random()-.5)*1.3, s:3+Math.random()*6, d:.2+Math.random()*.5, r:Math.random()*6}));
+  let t0=performance.now(), raf, done=false, flashed=false;
+  const end=()=>{ if(done) return; done=true; el.classList.add("out"); setTimeout(()=>{ cancelAnimationFrame(raf); el.remove(); },380); };
+  el.addEventListener("click",end);
+  function frame(now){
+    const t=(now-t0)/1000, cx=W/2, s=Math.min(W/200,(H*0.62)/150), figH=150*s, gy=H*0.46+figH/2-12*s; // sol du bonhomme
+    const charge=Math.min(1,t/0.95), burst=t>=0.95, k=burst?Math.min(1,(t-0.95)/0.25):0;
+    X.setTransform(dpr,0,0,dpr,0,0); X.fillStyle="#07090B"; X.fillRect(0,0,W,H);
+    // halo
+    const R=(60+charge*90+(burst?60:0))*s/2.2, g=X.createRadialGradient(cx,gy-55*s,4,cx,gy-55*s,R*2.4);
+    g.addColorStop(0,`rgba(198,244,50,${0.18+0.35*charge})`); g.addColorStop(1,"rgba(198,244,50,0)"); X.fillStyle=g; X.fillRect(0,0,W,H);
+    // particules d'aura qui montent
+    const n=burst?7:Math.round(2+charge*4);
+    for(let i=0;i<n;i++) parts.push({x:cx+(Math.random()-.5)*(36+charge*40)*s, y:gy-Math.random()*95*s, vy:-(1.5+Math.random()*3.5)*s*(burst?1.8:1), vx:(Math.random()-.5)*0.6*s, life:1, c:Math.random()<.18?hot:acc, w:(1.5+Math.random()*2.5)*s/2});
+    X.globalCompositeOperation="lighter";
+    for(let i=parts.length-1;i>=0;i--){ const p=parts[i]; p.x+=p.vx; p.y+=p.vy; p.life-=0.025;
+      if(p.life<=0){ parts.splice(i,1); continue; }
+      X.strokeStyle=p.c; X.globalAlpha=p.life*0.85; X.lineWidth=p.w; X.lineCap="round"; X.beginPath(); X.moveTo(p.x,p.y); X.lineTo(p.x-p.vx*3,p.y-p.vy*3.2); X.stroke(); }
+    X.globalAlpha=1;
+    // éclairs pendant la charge
+    if(charge>0.35 && Math.random()<0.35+charge*0.3){ X.strokeStyle="rgba(235,255,180,.9)"; X.lineWidth=1.6; X.beginPath();
+      let lx=cx+(Math.random()-.5)*70*s, ly=gy-(20+Math.random()*80)*s; X.moveTo(lx,ly); for(let j=0;j<4;j++){ lx+=(Math.random()-.5)*16*s; ly+=(4+Math.random()*10)*s; X.lineTo(lx,ly); } X.stroke(); }
+    X.globalCompositeOperation="source-over";
+    // cailloux qui se soulèvent
+    X.fillStyle="#3a4048"; rocks.forEach(r=>{ const up=Math.max(0,charge-r.d)*60*s*(burst?1.6:1); X.save(); X.translate(cx+r.x*90*s, gy-up); X.rotate(r.r+t*2); X.fillRect(-r.s*s/2,-r.s*s/2,r.s*s,r.s*s*0.7); X.restore(); });
+    // bonhomme (tremble en chargeant)
+    const shake=burst?0:(Math.random()-.5)*charge*3;
+    X.save(); X.setTransform(dpr*s,0,0,dpr*s,(cx-100*s+shake*s)*dpr,(gy-138*s)*dpr);
+    X.shadowColor=acc; X.shadowBlur=(8+charge*14)*(burst?1.6:1);
+    AN.draw(X, "powerup", 0, {body: burst?"#F3FFB0":acc, back: burst?"rgba(243,255,176,.6)":"rgba(198,244,50,.5)", line:"#000", prop:hot, band:acc}, {at: burst?Math.min(1,k*1.2):charge*0.12, noClear:true, noGround:true, raw:true});
+    X.restore();
+    // onde de choc + flash
+    if(burst){ const rr=k*Math.max(W,H)*0.7; X.strokeStyle=`rgba(198,244,50,${1-k})`; X.lineWidth=6*(1-k)+1; X.beginPath(); X.ellipse(cx,gy,rr,rr*0.32,0,0,Math.PI*2); X.stroke();
+      if(!flashed){ flashed=true; navigator.vibrate?.(30); $(".splash-t").classList.add("on"); }
+      if(t<1.08){ X.fillStyle=`rgba(255,255,255,${0.6*(1-(t-0.95)/0.13)})`; X.fillRect(0,0,W,H); } }
+    if(t>2.35) end();
+    if(!done) raf=requestAnimationFrame(frame);
+  }
+  raf=requestAnimationFrame(frame);
+})();
 
 /* ---------- init ---------- */
 (async()=>{
