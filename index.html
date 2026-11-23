@@ -1629,8 +1629,10 @@ async function pullRemote(first){
   if(st && st.settings){ S=normalizeSettings(st.settings); try{ localStorage.setItem(SET_KEY, JSON.stringify(S)); }catch(e){} if(settingsMigrated){ settingsMigrated=false; await api("PUT","settings",S); } }
   else if(first){ await api("PUT","settings",S); }
   const remote={}; (dd.days||[]).forEach(d=>{ if(d&&d.date) remote[d.date]=normalize(d); });
-  if(first){ // pousse ce qui n'existe que sur cet appareil
+  if(first){ // pousse ce qui n'existe que sur cet appareil, et les séances que le serveur n'a pas (il fusionne)
     const onlyLocal=Object.keys(days).filter(k=>!remote[k]).map(k=>days[k]);
+    const extra=Object.keys(days).filter(k=>remote[k] && (days[k].sessions||[]).some(x=>x.id && !(remote[k].sessions||[]).some(y=>y.id===x.id) && !(remote[k].delSessions||[]).includes(x.id))).map(k=>days[k]);
+    if(extra.length){ await api("PUT","days",extra); const back=await api("GET","days"); (back.days||[]).forEach(d=>{ if(d&&d.date) remote[d.date]=normalize(d); }); }
     for(let i=0;i<onlyLocal.length;i+=200) await api("PUT","days",onlyLocal.slice(i,i+200));
     onlyLocal.forEach(d=>remote[d.date]=d);
   }
@@ -2035,7 +2037,7 @@ function renderSessions(){
     </article>`;}).join("");
   box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
     if(!confirm("Supprimer cette séance ?")) return;
-    current.sessions.splice(Number(b.dataset.del),1); cancelEdit(); renderSessions(); markDirty();
+    const gone=current.sessions.splice(Number(b.dataset.del),1)[0]; if(gone?.id) current.delSessions=[...new Set([...(current.delSessions||[]), gone.id])]; cancelEdit(); renderSessions(); markDirty();
   });
   box.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>startEdit(Number(b.dataset.edit)));
 }
@@ -2964,7 +2966,10 @@ async function b7Write(date, fn){
   const isCur = current && date===current.date;
   if(isCur && dirty) readForm();
   const day = isCur ? current : normalize(clone(days[date] || emptyDay(date)));
-  day.sessions = fn((day.sessions||[]).slice());
+  const before=(day.sessions||[]).map(x=>x.id);
+  day.sessions = fn((day.sessions||[]).slice()).map(x=>x.at?x:{...x, at:Date.now()});
+  const gone=before.filter(id=>id && !day.sessions.some(x=>x.id===id));
+  if(gone.length) day.delSessions=[...new Set([...(day.delSessions||[]), ...gone])]; // suppression connue du serveur : une autre copie ne la ressuscite pas
   day.updatedAt = new Date().toISOString();
   await store.save(clone(day));
   if(isCur){ dirty=false; setSave("ok"); }
@@ -2999,7 +3004,7 @@ $("#b7Save").onclick=async()=>{
     Object.keys(s.sets).forEach(e=>{ s.sets[e]=[...s.sets[e]].map(z=>z||{c:null,r:null}); });
     if(!Object.values(s.sets).some(a=>a.some(z=>z.r!=null||z.c!=null))){ $("#b7Msg").textContent="Note au moins une série."; $("#b7Msg").className="save-msg err"; return; }
   }
-  const repK = !$("#b7RepWrap").hidden && $("#b7Rep").value; if(repK) s.replaces={k:repK}; b7RepPreset=null;
+  const repK = !$("#b7RepWrap").hidden && $("#b7Rep").value; if(repK) s.replaces={k:repK}; b7RepPreset=null; s.at=Date.now();
   const recs = P.kind==="renfo" ? newRecords(s, date) : [];
   const btn=$("#b7Save"); btn.disabled=true;
   try{ await b7Write(date, list=>{ if(from && !P.multi) list=list.filter(x=>!(x.b7===b7Kind && x.id!==s.id)); const i=list.findIndex(x=>x.id===s.id); if(i>=0) list[i]=s; else list.push(s); return list; });

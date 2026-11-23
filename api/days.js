@@ -4,6 +4,25 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAY_BYTES = 200_000; // une journée pèse quelques Ko
 const MAX_BATCH = 500;
 
+// Séances : union par id (la version la plus récente gagne, champ « at »), moins celles supprimées (delSessions).
+export function mergeDay(old, inc) {
+  if (!old || !Array.isArray(old.sessions)) return inc;
+  const del = new Set([...(old.delSessions || []), ...(inc.delSessions || [])]);
+  const byId = new Map();
+  for (const s of old.sessions || []) if (s && s.id) byId.set(s.id, s);
+  const loose = (inc.sessions || []).filter((s) => !s || !s.id);
+  for (const s of inc.sessions || []) {
+    if (!s || !s.id) continue;
+    const o = byId.get(s.id);
+    byId.set(s.id, o && (o.at || 0) > (s.at || 0) ? o : s);
+  }
+  const sessions = [...byId.values()].filter((s) => !del.has(s.id));
+  // garder l'ordre de la nouvelle version, puis les séances venues d'ailleurs
+  const order = (inc.sessions || []).map((s) => s && s.id);
+  sessions.sort((a, b) => { const ia = order.indexOf(a.id), ib = order.indexOf(b.id); return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib); });
+  return { ...inc, sessions: [...sessions, ...loose], delSessions: [...del] };
+}
+
 export default async function handler(req, res) {
   if (!checkEnv(res) || !checkPassword(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
@@ -28,10 +47,19 @@ export default async function handler(req, res) {
         if (JSON.stringify(d).length > MAX_DAY_BYTES) return res.status(413).json({ error: `Journée ${d.date} trop volumineuse.` });
       }
       const now = new Date().toISOString();
+      // Fusion des séances avec ce qui est déjà enregistré : un téléphone resté ouvert avec une vieille copie
+      // de la journée ne doit pas effacer une séance notée entre-temps sur un autre appareil.
+      const dates = [...new Set(list.map((d) => d.date))];
+      const existing = {};
+      for (let i = 0; i < dates.length; i += 100) {
+        const rows = await sb(`days?select=date,data&date=in.(${dates.slice(i, i + 100).join(",")})`);
+        rows.forEach((r) => { existing[r.date] = r.data; });
+      }
+      const merged = list.map((d) => mergeDay(existing[d.date], d));
       await sb("days?on_conflict=date", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: list.map((d) => ({ date: d.date, data: d, updated_at: now })),
+        body: merged.map((d) => ({ date: d.date, data: d, updated_at: now })),
       });
       return res.status(204).end();
     }
