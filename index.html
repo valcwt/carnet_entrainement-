@@ -4205,12 +4205,38 @@ function renderAll(reloadForm){
   renderOthers();
 }
 
-/* ---------- animation d'ouverture : le bonhomme charge son énergie (≈ 2,4 s, touche pour passer) ---------- */
+
+// silhouette d'athlète, vue de face (moitié gauche, symétrisée). Unités : 0 = haut de la tête, 260 = pieds.
+const HERO_L=[[0,0],[-13,3],[-19,16],[-18,31],[-13,44],[-9,52],[-12,57],[-30,62],[-46,67],[-55,79],[-57,95],[-60,112],[-62,128],[-68,146],[-66,166],[-70,176],[-68,192],[-57,198],[-49,190],[-51,172],[-48,152],[-44,132],[-41,112],[-38,101],[-41,116],[-34,138],[-28,152],[-31,164],[-37,182],[-35,204],[-29,221],[-32,236],[-25,251],[-31,258],[-11,260],[-14,249],[-17,232],[-13,215],[-9,192],[-3,172],[0,170]];
+function heroPts(k){ // k : 0 = accroupi en charge, 1 = debout
+  const drop=(1-k)*22, out=[];
+  for(const [x,y] of HERO_L){ let X=x, Y=y;
+    if(y>164){ Y=164+(y-164)*(0.78+0.22*k); X=x*(1+(1-k)*0.3); }       // jambes fléchies, genoux écartés
+    else { Y=y+drop+(1-k)*(y<56?6:0); if(Math.abs(x)>44 && y>100) X=x*(0.9+0.1*k); } // buste qui descend, tête rentrée, poings serrés près des hanches
+    out.push([X,Y]); }
+  return out;
+}
+function drawHero(X, cx, footY, sc, k, glow, col){
+  const L=heroPts(k), pts=[...L, ...L.slice(0,-1).reverse().map(([x,y])=>[-x,y])].map(([x,y])=>[cx+x*sc, footY+(y-260)*sc]);
+  X.save(); X.beginPath(); X.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<pts.length;i++){ const a=pts[i-1], b=pts[i], m=[(a[0]+b[0])/2,(a[1]+b[1])/2]; X.quadraticCurveTo(a[0],a[1],m[0],m[1]); }
+  X.closePath();
+  X.shadowColor=col; X.shadowBlur=glow; X.fillStyle="#050607"; X.fill();
+  X.shadowBlur=glow*0.6; X.lineWidth=Math.max(1.5,2.2*sc); X.strokeStyle=col; X.stroke();
+  // reliefs musculaires discrets (pecs, abdos, deltoïdes)
+  X.shadowBlur=0; X.globalAlpha=0.35; X.lineWidth=Math.max(1,1.2*sc); X.strokeStyle=col;
+  const P=(x,y)=>[cx+x*sc, footY+(y+(1-k)*22-260)*sc], seg=(a,b,c)=>{ X.beginPath(); X.moveTo(...P(...a)); X.quadraticCurveTo(...P(...b),...P(...c)); X.stroke(); };
+  seg([-30,72],[-18,92],[0,90]); seg([30,72],[18,92],[0,90]); seg([0,92],[0,120],[0,150]);
+  seg([-14,108],[-7,110],[0,108]); seg([14,108],[7,110],[0,108]); seg([-13,124],[-6,126],[0,124]); seg([13,124],[6,126],[0,124]);
+  seg([-44,72],[-48,86],[-46,98]); seg([44,72],[48,86],[46,98]);
+  X.restore();
+}
+/* ---------- animation d'ouverture : l'athlète charge son énergie (≈ 2,4 s, touche pour passer) ---------- */
 (function splash(){
   const el=$("#splash"); if(!el) return;
   const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   let shown=false; try{ shown = sessionStorage.getItem("carnet-splash")==="1"; sessionStorage.setItem("carnet-splash","1"); }catch(e){}
-  if(reduce || shown || typeof AN==="undefined"){ el.remove(); return; }
+  if(reduce || shown){ el.remove(); return; }
   const cv=$("#splashCv"), dpr=Math.min(3,window.devicePixelRatio||1); let W=0,H=0;
   const size=()=>{ W=cv.clientWidth; H=cv.clientHeight; cv.width=W*dpr; cv.height=H*dpr; }; size();
   const X=cv.getContext("2d"), acc=css("--accent")||"#C6F432", hot=css("--train")||"#FF7A3D";
@@ -4239,12 +4265,9 @@ function renderAll(reloadForm){
     X.globalCompositeOperation="source-over";
     // cailloux qui se soulèvent
     X.fillStyle="#3a4048"; rocks.forEach(r=>{ const up=Math.max(0,charge-r.d)*60*s*(burst?1.6:1); X.save(); X.translate(cx+r.x*90*s, gy-up); X.rotate(r.r+t*2); X.fillRect(-r.s*s/2,-r.s*s/2,r.s*s,r.s*s*0.7); X.restore(); });
-    // bonhomme (tremble en chargeant)
-    const shake=burst?0:(Math.random()-.5)*charge*3;
-    X.save(); X.setTransform(dpr*s,0,0,dpr*s,(cx-100*s+shake*s)*dpr,(gy-138*s)*dpr);
-    X.shadowColor=acc; X.shadowBlur=(8+charge*14)*(burst?1.6:1);
-    AN.draw(X, "powerup", 0, {body: burst?"#F3FFB0":acc, back: burst?"rgba(243,255,176,.6)":"rgba(198,244,50,.5)", line:"#000", prop:hot, band:acc}, {at: burst?Math.min(1,k*1.2):charge*0.12, noClear:true, noGround:true, raw:true});
-    X.restore();
+    // silhouette (tremble en chargeant, se redresse à l'explosion)
+    const shake=burst?0:(Math.random()-.5)*charge*4, hs=Math.min(W*0.0042, H*0.0017);
+    drawHero(X, cx+shake, gy, hs, burst?Math.min(1,k*1.3):charge*0.12, (14+charge*22)*(burst?1.7:1), burst?"#E9FF9A":acc);
     // onde de choc + flash
     if(burst){ const rr=k*Math.max(W,H)*0.7; X.strokeStyle=`rgba(198,244,50,${1-k})`; X.lineWidth=6*(1-k)+1; X.beginPath(); X.ellipse(cx,gy,rr,rr*0.32,0,0,Math.PI*2); X.stroke();
       if(!flashed){ flashed=true; navigator.vibrate?.(30); $(".splash-t").classList.add("on"); }
