@@ -303,6 +303,10 @@ details.addform>summary,details.more>summary,.addlink{color:var(--accent)}
 .kcal-grid{margin-top:10px}
 .kcal-day{margin:8px 0 0;font-size:.86rem;line-height:1.45;color:var(--muted)}
 .kcal-day b.good{color:var(--good)} .kcal-day b.bad{color:var(--warn)} .kcal-day b{color:var(--ink)}
+.ex-alt{margin:2px 0 8px}
+.ex-alt button{font-size:.8rem;padding:6px 4px}
+.ex-note{margin-top:8px;padding:8px 10px;font-size:.88rem}
+.b7-ex .last i{color:var(--ink);font-style:italic}
 .cheat{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .cheat button{border:1px dashed var(--line);background:transparent;color:var(--muted);border-radius:10px;padding:10px 12px;font:inherit;font-weight:700;cursor:pointer;text-align:left}
 .cheat button[aria-pressed="true"]{border-style:solid;border-color:var(--train);background:rgba(255,122,61,.14);color:var(--train)}
@@ -1640,6 +1644,15 @@ async function pullRemote(first){
   for(const k of Object.keys(days)) if(!remote[k]) delete days[k];
   Object.assign(days, remote); saveLocal();
 }
+// séance B : « tractions » notées avec une grosse charge = c'était le rowing barre (avant le choix de variante)
+async function fixPullupRows(){
+  for(const d of Object.values(days)){
+    let changed=false;
+    (d.sessions||[]).forEach(x=>{ const p=x.sets?.pullup;
+      if(x.b7==="FB" && p && !x.sets.bb_row && p.some(z=>(z.c||0)>=25)){ x.sets.bb_row=p; delete x.sets.pullup; x.at=Date.now(); changed=true; } });
+    if(changed){ d.updatedAt=new Date().toISOString(); try{ await store.save(clone(d)); }catch(e){} if(current?.date===d.date) loadDay(d.date); }
+  }
+}
 async function initDb(){
   store = apiStore;
   try{
@@ -1647,6 +1660,7 @@ async function initDb(){
     await flushPending();
     await pullRemote(true);
     apiOk=true; setStatus("Synchronisé — accessible depuis tous tes appareils.");
+    await fixPullupRows();
   }catch(e){
     setStatus(e.message==="auth" ? "Mot de passe requis pour synchroniser — recharge la page." : "Hors ligne — données gardées sur cet appareil, synchronisation au retour de la connexion.");
   }
@@ -2768,10 +2782,10 @@ const FB_SES = {
     FBX("crunch","Crunch au sol",3,15,15,60,{bw:true})]},
   FB:{label:"Full Body B", short:"Séance B", kind:"renfo", note:"Soulevé de terre en premier, bien échauffé. 2–3 min de repos sur les gros mouvements.", ex:[
     FBX("deadlift","Soulevé de terre barre",4,6,8,180,{tip:"Dos neutre, barre collée aux jambes."}),
-    FBX("bulgare","Fentes bulgares (par jambe)",3,10,10,120),
+    FBX("bulgare","Fentes bulgares (par jambe)",3,10,10,120,{alts:[{id:"fente_arriere",name:"Fentes arrière (par jambe)",tip:"Plus stable que la bulgare : grand pas en arrière, genou qui frôle le sol."},{id:"split_squat",name:"Split squat (par jambe)",tip:"Fente statique, pieds fixes : idéal si l'équilibre gêne."},{id:"fente_marchee",name:"Fentes marchées (pas au total)",lo:20,hi:20}]}),
     FBX("ohp","Développé militaire barre",4,8,10,150,{tip:"Gainage serré, évite de cambrer."}),
-    FBX("pullup","Tractions (ou rowing barre)",4,5,12,120,{tip:"Au max à chaque série. Charge = lest (0 au poids du corps)."}),
-    FBX("dips","Dips",3,8,12,90,{tip:"Buste droit, descente à 90°, lester au-delà de 12 reps."}),
+    FBX("pullup","Tractions",4,5,12,120,{tip:"Au max à chaque série. Charge = lest (0 au poids du corps).",alts:[{id:"bb_row",name:"Rowing barre",lo:8,hi:12,tip:"Buste penché, barre tirée vers le nombril."}]}),
+    FBX("dips","Dips",3,8,12,90,{tip:"Buste droit, descente à 90°, lester au-delà de 12 reps.",alts:[{id:"pompes_serrees",name:"Pompes serrées",lo:10,hi:15,bw:true}]}),
     FBX("curl_incl","Curl incliné supination",3,12,15,60)]},
   FC:{label:"Full Body C", short:"Séance C", kind:"renfo", note:"Superset en fin de séance : 12 curls puis 45 s de gainage, sans pause, 3 tours.", ex:[
     FBX("squat","Squat",3,10,12,150,{tip:"Charge où 12 reps est vraiment dur."}),
@@ -2849,6 +2863,9 @@ function b7Last(exId, before){ // dernière fois que l'exercice a été fait (to
   const all=b7Sessions().filter(x=>x.date<before && x.sets && (x.sets[exId]||[]).some(z=>z.r!=null||z.c!=null));
   const s=all.at(-1); return s ? {date:s.date, sets:s.sets[exId]} : null;
 }
+function b7LastNote(exId, before){ const s=b7Sessions().filter(x=>x.date<before && x.exNotes?.[exId]).at(-1); return s ? s.exNotes[exId] : ""; }
+function collectB7Inputs(){ const o={}; $$("#b7Form [data-ex], #b7Form [data-exnote]").forEach(i=>{ o[i.dataset.exnote?"n:"+i.dataset.exnote:`${i.dataset.ex}:${i.dataset.i}:${i.dataset.f}`]=i.value; }); return {o, feel:b7Feel, note:$("#b7Notes").value}; }
+function restoreB7Inputs(k){ $$("#b7Form [data-ex], #b7Form [data-exnote]").forEach(i=>{ const key=i.dataset.exnote?"n:"+i.dataset.exnote:`${i.dataset.ex}:${i.dataset.i}:${i.dataset.f}`; if(k.o[key]!=null && k.o[key]!=="") i.value=k.o[key]; }); b7Feel=k.feel; paintB7Feel(); $("#b7Notes").value=k.note; }
 function b7Suggest(e, last){
   if(!last) return null;
   const done=last.sets.filter(z=>z.r!=null);
@@ -2900,7 +2917,7 @@ function renderB7(){
   renderB7Hist(); renderStrength(); renderRace(); renderB7Recent(); renderRunPlan(); renderKm();
 }
 function b7Open(date, k, keep, id){
-  $("#b7Date").value = date; b7EditId = id || null; b7Orig = null; wodSel = null; wodLvCur = null;
+  $("#b7Date").value = date; b7EditId = id || null; b7Orig = null; wodSel = null; wodLvCur = null; altSel = {};
   b7Kind = k || (keep && b7Kind) || (b7Find(date, b7DefaultKind(date)) ? b7DefaultKind(date) : (b7Sessions().filter(x=>x.date===date)[0]?.b7 || b7DefaultKind(date)));
   renderB7Form();
 }
@@ -2911,7 +2928,7 @@ function renderB7Form(){
   b7Orig = prev ? {id:prev.id, date: b7Orig?.date || date} : null;
   $("#b7Kinds").innerHTML = B7_KINDS.map(k=>[k,B7[k]]).map(([k,v])=>`<button type="button" data-k="${k}" aria-pressed="${k===b7Kind || (k==="BA" && BAND_KEYS.includes(b7Kind) && !B7_PLAN.some(p=>p.k===b7Kind))}">${k==="BA"?"+ Bandes":v.short}</button>`).join("")
     + (BAND_KEYS.includes(b7Kind) && !B7_PLAN.some(p=>p.k===b7Kind) ? `<div class="seg band-pick" id="bandPick">${BAND_KEYS.map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===b7Kind}">${B7[k].short}</button>`).join("")}</div>` : "");
-  $$("#b7Kinds button, #bandPick button").forEach(b=>b.onclick=()=>{ b7Kind=b.dataset.k; b7EditId=null; b7Orig=null; wodSel=null; wodLvCur=null; renderB7Form(); });
+  $$("#b7Kinds button, #bandPick button").forEach(b=>b.onclick=()=>{ b7Kind=b.dataset.k; b7EditId=null; b7Orig=null; wodSel=null; wodLvCur=null; altSel={}; renderB7Form(); });
   const dl=b7DaySessions(date);
   $("#b7DayList").innerHTML = dl.length ? `<span class="hint" style="margin:0">Déjà noté ce jour-là :</span>`+dl.map(x=>`<button type="button" class="chip b7-chip${(b7EditId===x.id||(!b7EditId&&!B7[b7Kind].multi&&x.b7===b7Kind))?" on":""}" data-id="${x.id}" data-k="${x.b7}">${esc(x.title||B7[x.b7]?.label||"Séance")}${x.run?.km?` · ${fmtNum(x.run.km,1)} km`:""}</button>`).join("") : "";
   $$("#b7DayList [data-id]").forEach(b=>b.onclick=()=>b7Open(date, b.dataset.k, false, b.dataset.id));
@@ -2931,27 +2948,33 @@ function renderB7Form(){
     const upd=()=>{ const km=num($("#b7Km").value), sec=parseTime($("#b7Dur").value); $("#b7Pace").innerHTML = km&&sec ? `Allure moyenne <b>${fmtPace(sec/km)}</b>` : ""; };
     $("#b7Km").oninput=upd; $("#b7Dur").oninput=upd; upd();
   } else {
-    $("#b7Form").innerHTML = P.ex.map(e=>{
+    $("#b7Form").innerHTML = P.ex.map(e0=>{
+      const e=exPick(e0, prev, date), vs=exVariants(e0);
       const last=b7Last(e.id, date), sug=b7Suggest(e,last), cur=prev?.sets?.[e.id]||[], lastC=last?Math.max(...last.sets.map(z=>z.c||0)):0;
       const rows=[...Array(e.sets)].map((_,i)=>{ const z=cur[i]||{};
         return e.bw||e.time
           ? `<div class="b7-set one"><span>${i+1}</span><input type="number" min="0" inputmode="numeric" data-ex="${e.id}" data-i="${i}" data-f="r" value="${z.r??""}" placeholder="${e.time?"secondes":"reps"} (${e.lo===e.hi?e.lo:e.lo+"–"+e.hi})" aria-label="${esc(e.name)} série ${i+1}"></div>`
           : `<div class="b7-set"><span>${i+1}</span><input type="number" min="0" step="0.5" inputmode="decimal" data-ex="${e.id}" data-i="${i}" data-f="c" value="${z.c??""}" placeholder="${lastC?fmtNum(lastC,1)+" kg":"kg"}" aria-label="${esc(e.name)} charge série ${i+1}"><input type="number" min="0" inputmode="numeric" data-ex="${e.id}" data-i="${i}" data-f="r" value="${z.r??""}" placeholder="reps (${e.lo}–${e.hi})" aria-label="${esc(e.name)} reps série ${i+1}"></div>`;
       }).join("");
+      const lastNote = b7LastNote(e.id, date), myNote = prev?.exNotes?.[e.id] || "";
       return `<div class="b7-ex"><header><h3>${esc(e.name)}</h3><span class="rx">${rx(e)}</span>${AN.find(e.name)?`<button type="button" class="demo-btn" data-demo="${esc(e.name)}" data-qty="${esc(rx(e))}">▶ Démo</button>`:""}</header>
+        ${vs.length>1?`<div class="seg ex-alt" role="group" aria-label="Variante">${vs.map(v=>`<button type="button" data-altof="${e0.id}" data-alt="${v.id}" aria-pressed="${v.id===e.id}">${esc(v.name.replace(/ \(.*\)$/,""))}</button>`).join("")}</div>`:""}
         ${e.tip?`<p class="tip">${esc(e.tip)}</p>`:""}
-        ${last?`<p class="last">Dernière fois (${fmtShort(last.date)}) : ${esc(setsTxt(e,last.sets))}</p>`:""}
+        ${last?`<p class="last">Dernière fois (${fmtShort(last.date)}) : ${esc(setsTxt(e,last.sets))}${lastNote?` · <i>« ${esc(lastNote)} »</i>`:""}</p>`:""}
         ${sug?`<span class="sug${sug.up?" up":""}">${sug.up?"▲ ":""}${esc(sug.txt)}</span>`:""}
         <div class="b7-sets">${rows}</div>
+        <input type="text" class="ex-note" data-exnote="${e.id}" value="${esc(myNote)}" placeholder="Note (charge ressentie, douleur, réglage…)" aria-label="Note ${esc(e.name)}">
         <button type="button" class="b7-restbtn" data-rest="${e.rest||(e.time?60:75)}" data-name="${esc(e.name)}">⏱ Repos ${fmtRest(e.rest||(e.time?60:75))}</button></div>`;
     }).join("");
   }
   $$("#b7Form .b7-restbtn").forEach(b=>b.onclick=()=>startRest(Number(b.dataset.rest), "Repos · "+b.dataset.name));
+  $$("#b7Form [data-alt]").forEach(b=>b.onclick=()=>{ // changer de variante : les séries déjà tapées ne sont pas reportées sur l'autre exercice
+    const base=b.dataset.altof, keep=collectB7Inputs(); altSel[base]=b.dataset.alt; renderB7Form(); restoreB7Inputs(keep); });
   // série validée (reps notées, champ quitté) → le repos démarre tout seul
   $$('#b7Form [data-f="r"]').forEach(i=>i.addEventListener("change",()=>{
     if(num(i.value)==null) return;
-    const e=P.ex.find(x=>x.id===i.dataset.ex), k=Number(i.dataset.i);
-    if(!e || k>=e.sets-1 && e===P.ex.at(-1)) return; // dernière série de la séance : pas de repos
+    const idx=(P.ex||[]).findIndex(x=>exVariants(x).some(v=>v.id===i.dataset.ex)), e=idx>=0?exVariants(P.ex[idx]).find(v=>v.id===i.dataset.ex):null, k=Number(i.dataset.i);
+    if(!e || k>=e.sets-1 && idx===P.ex.length-1) return; // dernière série de la séance : pas de repos
     startRest(e.rest||(e.time?60:75), `Repos · ${e.name}${k<e.sets-1?` · série ${k+2} ensuite`:""}`);
   }));
   paintB7Move(); paintB7Rep(date, prev);
@@ -3003,6 +3026,7 @@ $("#b7Save").onclick=async()=>{
     s.sets={};
     $$("#b7Form [data-ex]").forEach(i=>{ const e=i.dataset.ex, k=Number(i.dataset.i); (s.sets[e] ||= []); (s.sets[e][k] ||= {c:null,r:null}); s.sets[e][k][i.dataset.f]=num(i.value); });
     Object.keys(s.sets).forEach(e=>{ s.sets[e]=[...s.sets[e]].map(z=>z||{c:null,r:null}); });
+    const notes={}; $$("#b7Form [data-exnote]").forEach(i=>{ const v=i.value.trim(); if(v) notes[i.dataset.exnote]=v; }); if(Object.keys(notes).length) s.exNotes=notes;
     if(!Object.values(s.sets).some(a=>a.some(z=>z.r!=null||z.c!=null))){ $("#b7Msg").textContent="Note au moins une série."; $("#b7Msg").className="save-msg err"; return; }
   }
   const repK = !$("#b7RepWrap").hidden && $("#b7Rep").value; if(repK) s.replaces={k:repK}; b7RepPreset=null; s.at=Date.now();
@@ -3077,7 +3101,17 @@ function renderB7Hist(){
 // Force maximale estimée (formule d'Epley) : charge × (1 + reps / 30). Sans charge : meilleure série en reps.
 const e1rm = (c,r) => c>0 && r>0 ? c*(1+Math.min(r,15)/30) : null;
 let b7StrEx = null;
-function exInfo(id){ for(const k of Object.keys(B7)){ const e=(B7[k].ex||[]).find(x=>x.id===id); if(e) return e; } return null; }
+function exInfo(id){ for(const k of Object.keys(B7)){ for(const e of (B7[k].ex||[])){ if(e.id===id) return e; const a=(e.alts||[]).find(x=>x.id===id); if(a) return {...e, ...a, alts:undefined}; } } return null; }
+// variantes d'un exercice (« tractions ou rowing barre ») : la variante choisie garde ses propres records et sa progression
+let altSel = {}; // {exId de base: id de la variante} pour le formulaire affiché
+const exVariants = e => [e, ...(e.alts||[]).map(a=>({...e, ...a, alts:undefined, base:e.id}))];
+function exPick(e, prev, date){
+  const vs=exVariants(e); if(vs.length===1) return e;
+  if(altSel[e.id]) return vs.find(v=>v.id===altSel[e.id]) || e;
+  const inPrev=vs.find(v=>prev?.sets?.[v.id]); if(inPrev) return inPrev;
+  const used=vs.map(v=>({v, l:b7Last(v.id,date)})).filter(x=>x.l).sort((a,b)=>a.l.date<b.l.date?1:-1)[0]; // la dernière utilisée
+  return used ? used.v : e;
+}
 // meilleure valeur de chaque séance pour un exercice : {d, v, top:{c,r}, mode}
 function strSeries(id, until){
   const out=[]; let loaded=false;
