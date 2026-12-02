@@ -316,6 +316,15 @@ details.addform>summary,details.more>summary,.addlink{color:var(--accent)}
 .cheat-tips ul{margin:6px 0;padding-left:18px;display:grid;gap:5px}
 .cheat-warn{margin:8px 0 0;font-size:.86rem;line-height:1.4;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,84,104,.45);background:rgba(255,84,104,.1)}
 .cheat-warn b{color:var(--warn)}
+.weight-why p{margin:0}
+.why-head{margin-bottom:6px!important}
+.why-list{margin:6px 0;padding-left:0;list-style:none;display:grid;gap:6px}
+.why-q{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.why-q span{flex:1;min-width:0}
+.why-q .seg{flex:0 0 auto;width:auto}
+.why-q .seg button{padding:6px 12px;font-size:.82rem}
+.why-cheat{margin-top:8px;border:1px dashed var(--train);background:transparent;color:var(--train);border-radius:10px;padding:7px 10px;font:inherit;font-weight:700;font-size:.85rem;cursor:pointer}
+.why-foot{margin-top:8px!important;color:var(--muted);font-size:.8rem}
 .weight-why.ok{border-color:var(--gold);background:rgba(255,201,61,.08)}
 .water-quick button{flex:1;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:10px;padding:10px 0;font-weight:700;cursor:pointer}
 .water-quick button:active{background:var(--weight);color:#0B0D10;border-color:var(--weight)}
@@ -807,7 +816,7 @@ nav.bottom-nav{display:none}
       <div class="water-quick" id="waterQuick" aria-label="Ajouter de l'eau"><button type="button" data-add="0.25">+ 25 cl</button><button type="button" data-add="0.5">+ 50 cl</button><button type="button" data-add="1">+ 1 L</button></div>
       <div class="cheat"><button type="button" id="cheatBtn" aria-pressed="false">🍔 Cheat / écart aujourd'hui</button><input type="text" id="cheatNote" placeholder="Quoi ? ex. pizza + dessert, resto, apéro…" hidden></div>
       <p class="cheat-warn" id="cheatWarn" hidden></p>
-      <p class="weight-why" id="weightWhy" hidden></p>
+      <div class="weight-why" id="weightWhy" hidden></div>
       <details class="more cheat-tips" id="cheatTips" hidden><summary>💡 Que faire après un cheat ?</summary>
         <p><b>Le principe :</b> on reprend son rythme normal dès le repas suivant, sans chercher à « rattraper ».</p>
         <ul>
@@ -1768,7 +1777,7 @@ $("#weight").addEventListener("change",async()=>{ if(S.scaleOff && num($("#weigh
 function paintCheat(on){ $("#cheatBtn").setAttribute("aria-pressed", String(on)); $("#cheatBtn").textContent = on ? "🍔 Cheat noté · touche pour retirer" : "🍔 Cheat / écart aujourd'hui"; $("#cheatNote").hidden = !on; }
 $("#cheatBtn").onclick=()=>{ const on=$("#cheatBtn").getAttribute("aria-pressed")!=="true"; paintCheat(on); if(on) $("#cheatNote").focus(); markDirty(); paintWeightWhy(); renderToday(); };
 $("#cheatNote").addEventListener("input",()=>{ markDirty(); paintWeightWhy(); renderToday(); });
-$("#weight").addEventListener("input",()=>paintWeightWhy());
+$("#weight").addEventListener("input",()=>paintWeightWhy()); $("#sleepHours").addEventListener("input",()=>paintWeightWhy());
 const isCheat = (d) => { const x = d===current?.date ? {ecart: $("#cheatBtn").getAttribute("aria-pressed")==="true", ecartNote:$("#cheatNote").value.trim()} : days[d]; return x?.ecart ? x : null; };
 // cheats de la semaine (lundi → dimanche) de « date », hors « date » elle-même
 const DOWF = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
@@ -1782,16 +1791,59 @@ function paintCheatWarn(){
     ? `⚠️ <b>${L.length+1}e cheat cette semaine</b> (déjà : ${list}). Pas de culpabilité : on revient au plan dès le prochain repas, et rien de plus jusqu'à lundi.`
     : `⚠️ <b>Cheat de la semaine déjà fait</b> (${list}). Aujourd'hui on reste carré : repas normal, pas d'alcool, pas de dessert. Prochain cheat possible à partir de lundi 💪`;
 }
+// Poids en hausse : l'app cherche pourquoi (séances, course, cheat, sommeil) et pose les questions qui manquent
+const WHY_Q = [
+  {k:"excess", q:"Un excès hier (resto, apéro, grignotage) ?"},
+  {k:"salty",  q:"Repas salé ou tardif hier soir ?"},
+  {k:"cond",   q:"Pesé dans d'autres conditions que d'habitude (heure, après avoir mangé ou bu) ?"},
+];
+const avgW = (from, to) => { const v=[]; for(let d=from; d<=to; d=addDays(d,1)){ const w = d===current?.date ? num($("#weight").value) : days[d]?.weight; if(w!=null) v.push(Number(w)); } return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; };
+function whyFacts(date, pv){
+  const span=Math.max(2, pv.i), f={muscu:[], run:[], cheat:null, sleep:null};
+  for(let i=1;i<=span;i++){ const d=addDays(date,-i), when = i===1?"hier":i===2?"avant-hier":"il y a "+i+" jours";
+    (days[d]?.sessions||[]).forEach(x=>{ const k=kindOf(x);
+      if(k==="run" || x.type==="Course" || x.run?.km>0 && k!=="renfo") f.run.push({when, km:Number(x.run?.km)||0});
+      else if(k==="renfo" || k==="wod" || x.sets || x.exercises?.length) f.muscu.push({when, name:x.title||B7[x.b7]?.short||"séance"}); });
+    const c=isCheat(d); if(c && !f.cheat) f.cheat={when, note:c.ecartNote}; }
+  const sl = num($("#sleepHours").value) ?? days[date]?.sleepHours; if(sl!=null && sl<7) f.sleep=sl;
+  return f;
+}
 function paintWeightWhy(){
   paintCheatWarn();
   const el=$("#weightWhy"), date=current?.date, w=num($("#weight").value), pv=date && prevValue(date,"weight");
   el.hidden=true; $("#cheatTips").hidden = !(isCheat(date)); if(w==null || !pv) return;
-  const dlt=w-Number(pv.v); if(dlt<0.8) return;
-  let ch=null; for(let i=0;i<=3 && !ch;i++){ const d=addDays(date,-i), c=isCheat(d); if(c) ch={d, i, note:c.ecartNote}; }
-  const since = pv.i===1 ? "depuis hier" : `en ${pv.i} jours`, inc=`<b>+${fmtNum(dlt,1)} kg</b> ${since}`;
-  if(ch){ el.className="weight-why ok"; el.innerHTML = `${inc} : normal après ton cheat ${ch.i===0?"d'aujourd'hui":ch.i===1?"d'hier":"de "+DOW[parseIso(ch.d).getDay()]}${ch.note?` (${esc(ch.note)})`:""}. C'est surtout de l'eau et du glycogène (sel, glucides) : ça redescend en général en 2 à 4 jours. Juge plutôt la moyenne sur 7 jours.`; }
-  else { el.className="weight-why"; el.innerHTML = `${inc}, d'un coup. Un repas plus copieux, salé, de l'alcool, peu de sommeil ? Si c'est un cheat, note-le avec 🍔 (le jour où tu l'as fait) pour t'en souvenir.`; }
-  el.hidden=false; $("#cheatTips").hidden=false;
+  const dlt=w-Number(pv.v); if(dlt<0.3) return;
+  const f=whyFacts(date, pv), A=current.whyUp||{}, causes=[];
+  if(f.cheat) A.excess=true;
+  if(f.muscu.length) causes.push(`💪 <b>Séance de muscu ${f.muscu[0].when}</b> : les muscles retiennent de l'eau pour se réparer (0,5 à 1 kg pendant 1 à 3 jours), surtout au début d'un programme.`);
+  if(f.run.length){ const km=f.run.reduce((a,x)=>a+x.km,0); causes.push(`🏃 <b>Course ${f.run[0].when}${km?` (${fmtNum(km,1)} km)`:""}</b> : le corps refait ses réserves de glycogène, et chaque gramme stocké garde ~3 g d'eau.`); }
+  if(A.excess) causes.push(`🍔 <b>Excès${f.cheat?` ${f.cheat.when}${f.cheat.note?` (${esc(f.cheat.note)})`:""}`:""}</b> : surtout du sel et des glucides, donc de l'eau. Ça redescend en 2 à 4 jours.`);
+  if(A.salty) causes.push(`🧂 <b>Repas salé ou tardif</b> : le sel fait retenir de l'eau jusqu'au lendemain.`);
+  if(f.sleep!=null) causes.push(`😴 <b>Nuit courte (${fmtNum(f.sleep,1)} h)</b> : le stress et la fatigue font retenir de l'eau.`);
+  if(A.cond) causes.push(`⚖️ <b>Pesée dans d'autres conditions</b> : l'heure, un verre d'eau ou un repas suffisent à faire ±0,5 kg.`);
+  const asked = WHY_Q.filter(q=>!(q.k==="excess" && f.cheat));
+  const unanswered = asked.filter(q=>A[q.k]==null);
+  // tendance : moyenne des 7 derniers jours contre les 7 d'avant
+  const m1=avgW(addDays(date,-6),date), m0=avgW(addDays(date,-13),addDays(date,-7)), tr = m1!=null&&m0!=null ? m1-m0 : null;
+  const fat = dlt*7700; // ce qu'il faudrait manger en trop pour que ce soit de la graisse
+  let head, cls="weight-why";
+  if(causes.length && !A.excess){ head=`✅ <b>+${fmtNum(dlt,1)} kg ${pv.i===1?"depuis hier":`en ${pv.i} jours`}</b> : c'est normal, c'est de l'eau.`; cls+=" ok"; }
+  else if(A.excess){ head=`🍔 <b>+${fmtNum(dlt,1)} kg</b> : normal après un excès, c'est surtout de l'eau.`; cls+=" ok"; }
+  else if(unanswered.length){ head=`📈 <b>+${fmtNum(dlt,1)} kg ${pv.i===1?"depuis hier":`en ${pv.i} jours`}</b>. On regarde pourquoi ?`; }
+  else { head=`🤔 <b>+${fmtNum(dlt,1)} kg</b> sans cause évidente : ça arrive (digestion, hormones, transit). Une variation d'un jour ne veut rien dire.`; }
+  el.className=cls;
+  el.innerHTML = `<p class="why-head">${head}</p>
+    ${causes.length?`<ul class="why-list">${causes.map(c=>`<li>${c}</li>`).join("")}</ul>`:""}
+    ${asked.map(q=>`<div class="why-q"><span>${q.q}</span><div class="seg"><button type="button" data-why="${q.k}" data-v="1" aria-pressed="${A[q.k]===true}">Oui</button><button type="button" data-why="${q.k}" data-v="0" aria-pressed="${A[q.k]===false}">Non</button></div></div>`).join("")}
+    ${A.excess && !f.cheat && !isCheat(addDays(date,-1)) ? `<button type="button" class="why-cheat" id="whyCheat">🍔 Noter un cheat hier</button>` : ""}
+    <p class="why-foot">Pour prendre ${fmtNum(dlt,1)} kg de vraie graisse, il faudrait ~${fmtNum(Math.round(fat/100)*100)} kcal en trop en une journée.${tr!=null?` <b>Moyenne 7 jours : ${fmtNum(m1,1)} kg (${tr<=0?"":"+"}${fmtNum(tr,1)} vs la semaine d'avant)</b>${tr<0?" : tu avances 👍":tr<0.3?" : stable, à surveiller.":" : elle monte, regarde ton alimentation cette semaine."}`:" Juge plutôt ta moyenne sur 7 jours."}</p>`;
+  el.hidden=false; $("#cheatTips").hidden = !A.excess;
+  $$("#weightWhy [data-why]").forEach(b=>b.onclick=()=>{ current.whyUp={...(current.whyUp||{}), [b.dataset.why]: b.dataset.v==="1"}; markDirty(); paintWeightWhy(); });
+  $("#whyCheat")?.addEventListener("click", async()=>{ const y=addDays(date,-1), d=normalize(clone(days[y]||emptyDay(y))); d.ecart=true; d.ecartNote=d.ecartNote||"noté après coup"; d.updatedAt=new Date().toISOString(); await store.save(d); paintWeightWhy(); renderToday(); });
+  // résumé gardé avec la journée (affiché dans l'historique)
+  const tags=[f.muscu.length&&"muscu", f.run.length&&"course", A.excess&&"excès", A.salty&&"salé", f.sleep!=null&&"nuit courte", A.cond&&"pesée"].filter(Boolean);
+  const sum = `+${fmtNum(dlt,1)} kg${tags.length?" : "+tags.join(", "):""}`;
+  if((current.whyUp||{}).sum!==sum && (tags.length || current.whyUp)){ current.whyUp={...(current.whyUp||{}), sum}; }
 }
 $$("#waterQuick button").forEach(b=>b.onclick=()=>{ const v=(num($("#water").value)||0)+Number(b.dataset.add); $("#water").value=Math.round(v*100)/100; markDirty(); });
 
@@ -2514,6 +2566,7 @@ function renderHistory(){
     if(d.water!=null) chips.push(`${fmtNum(d.water,2)} L d'eau`);
     if(d.noScale && d.weight==null) chips.push("⚖️ balance indispo");
     if(d.ecart) chips.push(`🍔 Cheat${d.ecartNote?" : "+d.ecartNote:""}`);
+    if(d.whyUp?.sum) chips.push(`📈 ${d.whyUp.sum}`);
     if(d.measures?.waist!=null) chips.push(`taille ${fmtNum(d.measures.waist,1)} cm`);
     if(d.photo) chips.push("📷 photo");
     (d.pains||[]).forEach(p=>chips.push(`⚠ ${p.zone}`));
