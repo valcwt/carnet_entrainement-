@@ -1793,6 +1793,7 @@ function paintCheatWarn(){
 }
 // Poids en hausse : l'app cherche pourquoi (séances, course, cheat, sommeil) et pose les questions qui manquent
 const WHY_Q = [
+  {k:"logged", q:"As-tu noté toutes tes séances d'hier (muscu, course…) ?"},
   {k:"excess", q:"Un excès hier (resto, apéro, grignotage) ?"},
   {k:"salty",  q:"Repas salé ou tardif hier soir ?"},
   {k:"cond",   q:"Pesé dans d'autres conditions que d'habitude (heure, après avoir mangé ou bu) ?"},
@@ -1812,7 +1813,7 @@ function paintWeightWhy(){
   paintCheatWarn();
   const el=$("#weightWhy"), date=current?.date, w=num($("#weight").value), pv=date && prevValue(date,"weight");
   el.hidden=true; $("#cheatTips").hidden = !(isCheat(date)); if(w==null || !pv) return;
-  const dlt=w-Number(pv.v); if(dlt<0.3) return;
+  const dlt=w-Number(pv.v); if(dlt<0.45) return; // questionnaire seulement pour une vraie hausse (≈ 0,5 kg et plus)
   const f=whyFacts(date, pv), A=current.whyUp||{}, causes=[];
   if(f.cheat) A.excess=true;
   if(f.muscu.length) causes.push(`💪 <b>Séance de muscu ${f.muscu[0].when}</b> : les muscles retiennent de l'eau pour se réparer (0,5 à 1 kg pendant 1 à 3 jours), surtout au début d'un programme.`);
@@ -1822,6 +1823,7 @@ function paintWeightWhy(){
   if(f.sleep!=null) causes.push(`😴 <b>Nuit courte (${fmtNum(f.sleep,1)} h)</b> : le stress et la fatigue font retenir de l'eau.`);
   if(A.cond) causes.push(`⚖️ <b>Pesée dans d'autres conditions</b> : l'heure, un verre d'eau ou un repas suffisent à faire ±0,5 kg.`);
   const asked = WHY_Q.filter(q=>!(q.k==="excess" && f.cheat));
+  const y=addDays(date,-1), missing = A.logged===false;
   const unanswered = asked.filter(q=>A[q.k]==null);
   // tendance : moyenne des 7 derniers jours contre les 7 d'avant
   const m1=avgW(addDays(date,-6),date), m0=avgW(addDays(date,-13),addDays(date,-7)), tr = m1!=null&&m0!=null ? m1-m0 : null;
@@ -1835,10 +1837,12 @@ function paintWeightWhy(){
   el.innerHTML = `<p class="why-head">${head}</p>
     ${causes.length?`<ul class="why-list">${causes.map(c=>`<li>${c}</li>`).join("")}</ul>`:""}
     ${asked.map(q=>`<div class="why-q"><span>${q.q}</span><div class="seg"><button type="button" data-why="${q.k}" data-v="1" aria-pressed="${A[q.k]===true}">Oui</button><button type="button" data-why="${q.k}" data-v="0" aria-pressed="${A[q.k]===false}">Non</button></div></div>`).join("")}
+    ${missing ? `<div class="why-add"><span>Note ce qui manque, l'analyse se met à jour :</span><button type="button" class="why-cheat" data-addk="R">🏃 + Course hier</button><button type="button" class="why-cheat" data-addk="${B7_PLAN.find(p=>addDays(mondayOf(y),p.dow)===y)?.k||"X"}">💪 + Séance hier</button></div>` : ""}
     ${A.excess && !f.cheat && !isCheat(addDays(date,-1)) ? `<button type="button" class="why-cheat" id="whyCheat">🍔 Noter un cheat hier</button>` : ""}
     <p class="why-foot">Pour prendre ${fmtNum(dlt,1)} kg de vraie graisse, il faudrait ~${fmtNum(Math.round(fat/100)*100)} kcal en trop en une journée.${tr!=null?` <b>Moyenne 7 jours : ${fmtNum(m1,1)} kg (${tr<=0?"":"+"}${fmtNum(tr,1)} vs la semaine d'avant)</b>${tr<0?" : tu avances 👍":tr<0.3?" : stable, à surveiller.":" : elle monte, regarde ton alimentation cette semaine."}`:" Juge plutôt ta moyenne sur 7 jours."}</p>`;
   el.hidden=false; $("#cheatTips").hidden = !A.excess;
   $$("#weightWhy [data-why]").forEach(b=>b.onclick=()=>{ current.whyUp={...(current.whyUp||{}), [b.dataset.why]: b.dataset.v==="1"}; markDirty(); paintWeightWhy(); });
+  $$("#weightWhy [data-addk]").forEach(b=>b.onclick=()=>{ if(dirty) doSave(); current.whyUp={...(current.whyUp||{}), logged:null}; showTab("b7"); b7Open(y, b.dataset.addk); $("#b7Log")?.scrollIntoView?.({behavior:"smooth",block:"start"}); });
   $("#whyCheat")?.addEventListener("click", async()=>{ const y=addDays(date,-1), d=normalize(clone(days[y]||emptyDay(y))); d.ecart=true; d.ecartNote=d.ecartNote||"noté après coup"; d.updatedAt=new Date().toISOString(); await store.save(d); paintWeightWhy(); renderToday(); });
   // résumé gardé avec la journée (affiché dans l'historique)
   const tags=[f.muscu.length&&"muscu", f.run.length&&"course", A.excess&&"excès", A.salty&&"salé", f.sleep!=null&&"nuit courte", A.cond&&"pesée"].filter(Boolean);
@@ -4282,7 +4286,7 @@ const TABS=["jour","b7","sem","prog","tend","histo"];
 function showTab(t){
   $$("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===t)));
   TABS.forEach(x=>$("#tab-"+x).hidden = x!==t);
-  renderOthers();
+  renderOthers(); if(t==="jour") paintWeightWhy(); // une séance ajoutée ailleurs met l'analyse du poids à jour
   if(window.matchMedia("(max-width: 700px)").matches) window.scrollTo(0,0);
 }
 $$("nav.tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
