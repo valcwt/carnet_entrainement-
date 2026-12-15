@@ -429,6 +429,8 @@ section.panel h2.b7-title::before{display:none}
 .b7-day.skipped .t{color:var(--muted)!important;text-decoration:line-through;text-decoration-thickness:2px}
 .b7-day.carried{border-style:dashed;border-color:rgba(255,201,61,.55)}
 .b7-day.carried .d{color:var(--gold)}
+.b7-day.bonus{border-style:dashed;border-color:rgba(198,244,50,.45)}
+.b7-day.bonus .d{color:var(--accent)}
 .b7-swap.skip{border-color:rgba(255,201,61,.45);color:var(--gold)}
 .pause-dlg{border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink);padding:18px;width:min(420px,calc(100vw - 32px))}
 .pause-dlg::backdrop{background:rgba(0,0,0,.6)}
@@ -2856,9 +2858,26 @@ const FB_SES = {
     FBX("curl_db","Superset · curl haltères",3,12,12,10,{tip:"Enchaîne directement avec le gainage."}),
     FBX("plank","Superset · gainage",3,45,45,60,{time:true})]},
 };
-const FB_RULES = ["Progression : haut de la fourchette sur toutes les séries → <b>+charge</b> la séance suivante.","Repos : <b>2–3 min</b> jambes et gros mouvements, <b>60–90 s</b> le reste.","Garde 1–2 reps en réserve, pas d'échec systématique.","Élévations latérales : léger, sans élan, descente contrôlée.","Dips : buste droit, descente à 90°, lester au-delà de 12 reps.","Squat : charge où 12 reps est vraiment dur.","Semaine allégée (<b>moitié des séries</b>) toutes les 6 à 8 semaines.","Objectif 8 semaines : <b>3 séances chaque semaine</b>, sans rien ajouter."];
+// 4e séance facultative, au choix : une muscu en plus (D) ou un WOD cardio. Ne compte pas dans l'objectif de 3.
+Object.assign(FB_SES, {
+  FD:{label:"Séance D · muscu en plus", short:"Bonus D", kind:"renfo", bonus:true, note:"Séance facultative : complète A, B et C (haut du dos, épaules, bras, gainage) sans re-charger les jambes à fond. À placer à distance de la séance B.", ex:[
+    FBX("goblet","Goblet squat",3,10,12,90,{tip:"Charge modérée : les jambes ont déjà A, B et C."}),
+    FBX("db_incline","Développé incliné haltères",3,10,12,90),
+    FBX("pullup_neutre","Tractions prise neutre",3,5,12,120,{tip:"Charge = lest (0 au poids du corps).",alts:[{id:"db_row",name:"Rowing haltère sur banc (par bras)",lo:10,hi:12}]}),
+    FBX("reverse_fly","Oiseau haltères (arrière d'épaules)",3,15,15,60,{tip:"Léger, coudes légèrement fléchis, serre les omoplates."}),
+    FBX("triceps_db","Extension triceps haltère au-dessus de la tête",3,12,12,60),
+    FBX("curl_marteau","Curl marteau",3,12,12,60),
+    FBX("side_plank","Gainage latéral (par côté)",3,30,30,45,{time:true})]},
+  FW:{label:"WOD cardio · 5 tours", short:"Bonus WOD", kind:"renfo", bonus:true, note:"5 tours, 1 min de repos entre les tours (≈ 25 min). Enchaîne les exercices sans pause dans un tour. Note ton temps total dans les notes de séance.", ex:[
+    FBX("burpee","Burpees",5,10,10,10,{bw:true}),
+    FBX("kb_swing","Swing kettlebell (ou haltère)",5,15,15,10),
+    FBX("mountain","Mountain climbers",5,30,30,10,{bw:true}),
+    FBX("goblet_wod","Goblet squat",5,15,15,10),
+    FBX("corde","Corde à sauter (ou jumping jacks)",5,60,60,60,{time:true,tip:"Pas de corde : jumping jacks pendant 1 min."})]},
+});
+const FB_RULES = ["Progression : haut de la fourchette sur toutes les séries → <b>+charge</b> la séance suivante.","Repos : <b>2–3 min</b> jambes et gros mouvements, <b>60–90 s</b> le reste.","Garde 1–2 reps en réserve, pas d'échec systématique.","Élévations latérales : léger, sans élan, descente contrôlée.","Dips : buste droit, descente à 90°, lester au-delà de 12 reps.","Squat : charge où 12 reps est vraiment dur.","Semaine allégée (<b>moitié des séries</b>) toutes les 6 à 8 semaines.","Objectif 8 semaines : <b>3 séances chaque semaine</b>, sans rien ajouter.","4e séance <b>facultative</b> au choix : Bonus D (muscu) ou Bonus WOD (cardio). Elle ne compte pas dans l'objectif : à faire seulement si tu es frais."];
 function fbProgram(){ return {id:"fb3", builtin:true, name:"Full Body · 3 séances", tag:"Musculation · 8 semaines", desc:"Lundi A, mercredi B, vendredi C. Objectif 8 semaines : 3 séances chaque semaine, sans rien ajouter. Tes courses restent notées à part avec + Course.", start:S?.fbStart || "2026-11-23", deloadEvery:7, rules:FB_RULES,
-  sessions:FB_SES, plan:[{dow:0,k:"FA"},{dow:2,k:"FB"},{dow:4,k:"FC"}], extra:[]}; }
+  sessions:FB_SES, plan:[{dow:0,k:"FA"},{dow:2,k:"FB"},{dow:4,k:"FC"}], extra:["FD","FW"], bonus:["FD","FW"]}; }
 // programme proposé : Full Body 3 séances (+ programmes perso). Les anciens (Big Seven, Attilius, 30 WOD, bandes) restent lisibles dans l'historique.
 const programs = () => [fbProgram(), ...((S && Array.isArray(S.programs)) ? S.programs.filter(p=>p && !["b7","att","w30","b7b","b7n","fb3"].includes(p.id)) : [])];
 const activeProgram = () => programs().find(p=>p.id===(S?.activeProgram||"fb3")) || fbProgram();
@@ -2868,7 +2887,7 @@ const LEGACY_SES = () => { const o={...w30Program().sessions, ...b7BandsProgram(
 const kindOf = x => B7[x.b7]?.kind;
 // renfo et WOD comptent ensemble comme « séance de force » (un WOD remplace un renfo, et inversement)
 const bucket = k => k==="wod" ? "renfo" : k;
-const isForce = x => bucket(kindOf(x))==="renfo";
+const isForce = x => bucket(kindOf(x))==="renfo" && !B7[x.b7]?.bonus; // la séance bonus ne compte pas dans l'objectif
 const excusedKind = x => x.replaces?.k && B7[x.replaces.k] && bucket(B7[x.replaces.k].kind)!==bucket(kindOf(x)) ? bucket(B7[x.replaces.k].kind) : null;
 const TGT_PLAN = () => ({ r: B7_PLAN.filter(p=>bucket(B7[p.k]?.kind)==="renfo").length, c: B7_PLAN.filter(p=>B7[p.k]?.kind==="run").length });
 // objectif de la semaine du lundi m : celui du programme, sauf si la semaine a été ajustée (S.weekAdj[m] = {r, c})
@@ -2962,16 +2981,20 @@ function renderB7(){
   }).join("") + carried.map(({c:x, x:done})=>{ const P=B7[x.k];
     const d = t>=mon && t<=addDays(mon,6) ? t : mon;
     return `<button type="button" class="b7-day ${P.kind} carried${done?" done":""}" data-k="${x.k}" data-d="${done?done.date:d}"${done?` data-id="${done.id}"`:""}><span class="d">↪ Reportée</span><span class="t">${P.short}</span><span class="s">${done?(done.wod?`WOD ${done.wod.p==="w30"?pad2(done.wod.n):done.wod.n}`:done.run?.km?fmtNum(done.run.km,1)+" km":"fait"):"à caser cette semaine"}</span></button>`; }).join(""); }
-  $("#b7Week").style.setProperty("--cols", Math.min(4,Math.max(1,B7_PLAN.length+carriedIn(mon).length)));
+  const BON=activeProgram().bonus||[];
+  if(BON.length && t>=B7_START){ const bd=wk.find(x=>BON.includes(x.b7)), dd=bd?bd.date:(t>=mon&&t<=addDays(mon,6)?t:mon);
+    $("#b7Week").insertAdjacentHTML("beforeend", `<button type="button" class="b7-day bonus${bd?" done":""}" data-k="${bd?bd.b7:BON[0]}" data-d="${dd}"${bd?` data-id="${bd.id}"`:""}><span class="d">★ Facultatif</span><span class="t">Bonus</span><span class="s">${bd?esc(B7[bd.b7].short.replace("Bonus ","")):"muscu ou WOD"}</span></button>`); }
+  $("#b7Week").style.setProperty("--cols", Math.min(4,Math.max(1,B7_PLAN.length+carriedIn(mon).length+(BON.length&&t>=B7_START?1:0))));
+  $$("#b7Week .b7-day.bonus").forEach(b=>b.onclick=()=>{ b7Open(b.dataset.d, b.dataset.k, false, b.dataset.id); $("#b7Log").scrollIntoView?.({behavior:"smooth",block:"start"}); });
   $$("#b7Week .b7-day.carried").forEach(b=>b.onclick=()=>{ b7Open(b.dataset.d, b.dataset.k, false, b.dataset.id); $("#b7Log").scrollIntoView?.({behavior:"smooth",block:"start"}); });
-  $$("#b7Week .b7-day:not(.carried)").forEach(b=>b.onclick=()=>{ b7Open(b.dataset.d, b.dataset.k, false, (b7DaySessions(b.dataset.d).find(x=>x.b7===b.dataset.k)||{}).id); $("#b7Log").scrollIntoView?.({behavior:"smooth",block:"start"}); });
+  $$("#b7Week .b7-day:not(.carried):not(.bonus)").forEach(b=>b.onclick=()=>{ b7Open(b.dataset.d, b.dataset.k, false, (b7DaySessions(b.dataset.d).find(x=>x.b7===b.dataset.k)||{}).id); $("#b7Log").scrollIntoView?.({behavior:"smooth",block:"start"}); });
   const nR=wk.filter(isForce).length, nC=wk.filter(x=>kindOf(x)==="run").length, km=wk.reduce((a,x)=>a+(x.run?.km||0),0);
   const nRep=wk.filter(x=>x.replaces?.k).length;
   const nX=wk.filter(x=>B7[x.b7]?.kind==="other").length, nW=wk.filter(x=>kindOf(x)==="wod").length;
   const pd=pausedDays(mon);
   if(pd) { $("#b7WeekHint").textContent = `⏸ ${pd===7?"Semaine en pause":`${pd} jour${pd>1?"s":""} en pause cette semaine`} : rien à rattraper.${nR+nC+nX?` Séances notées quand même : ${nR+nC+nX+nW}${km?` · ${fmtNum(km,1)} km`:""}.`:""}`; }
   else if(t<B7_START) $("#b7WeekHint").textContent = `Le programme démarre le lundi ${fmtShort(B7_START).replace(/\.$/,"")}. D'ici là, séances libres : note-les avec + Séance ou + Course.`;
-  else $("#b7WeekHint").textContent = `${TGT(mon).adj?"Semaine ajustée · ":""}Cette semaine : ${nR}/${TGT(mon).r} ${forceLbl()==="Renfo"?"renfo":forceLbl()}${TGT(mon).c?` · ${nC}/${TGT(mon).c} course${TGT(mon).c>1?"s":""}`:nC?` · ${nC} course${nC>1?"s":""}`:""}${km?` · ${fmtNum(km,1)} km`:""}${nW&&forceLbl()==="Renfo"?` (dont ${nW} WOD)`:""}${nX?` · ${nX} autre${nX>1?"s":""} séance${nX>1?"s":""}`:""}${(de=>wn>1&&(wn-1)%de===0?` · semaine allégée conseillée (${activeProgram().id==="fb3"?"moitié des séries":"30 à 40 % de séries en moins"})`:"")(activeProgram().deloadEvery||5)}${nRep?` · ${nRep} séance${nRep>1?"s":""} remplacée${nRep>1?"s":""} (non comptée${nRep>1?"s":""} comme ${nRep>1?"prévues":"prévue"})`:""}${(n=>n?` · ${n} reportée${n>1?"s":""} à la semaine pro`:"")(moved().filter(x=>x.from===mon).length)}${(n=>n?` · dont ${n} reportée${n>1?"s":""} de la semaine dernière`:"")(carriedIn(mon).length)}.`;
+  else $("#b7WeekHint").textContent = `${TGT(mon).adj?"Semaine ajustée · ":""}Cette semaine : ${nR}/${TGT(mon).r} ${forceLbl()==="Renfo"?"renfo":forceLbl()}${TGT(mon).c?` · ${nC}/${TGT(mon).c} course${TGT(mon).c>1?"s":""}`:nC?` · ${nC} course${nC>1?"s":""}`:""}${wk.some(x=>B7[x.b7]?.bonus)?" · ★ bonus fait":""}${km?` · ${fmtNum(km,1)} km`:""}${nW&&forceLbl()==="Renfo"?` (dont ${nW} WOD)`:""}${nX?` · ${nX} autre${nX>1?"s":""} séance${nX>1?"s":""}`:""}${(de=>wn>1&&(wn-1)%de===0?` · semaine allégée conseillée (${activeProgram().id==="fb3"?"moitié des séries":"30 à 40 % de séries en moins"})`:"")(activeProgram().deloadEvery||5)}${nRep?` · ${nRep} séance${nRep>1?"s":""} remplacée${nRep>1?"s":""} (non comptée${nRep>1?"s":""} comme ${nRep>1?"prévues":"prévue"})`:""}${(n=>n?` · ${n} reportée${n>1?"s":""} à la semaine pro`:"")(moved().filter(x=>x.from===mon).length)}${(n=>n?` · dont ${n} reportée${n>1?"s":""} de la semaine dernière`:"")(carriedIn(mon).length)}.`;
   renderWeekAdj(mon); $("#weekAdj").hidden = t<B7_START;
   if(!b7Kind) b7Open($("#b7Date").value || t, null, true);
   renderB7Hist(); renderStrength(); renderRace(); renderB7Recent(); renderRunPlan(); renderKm();
