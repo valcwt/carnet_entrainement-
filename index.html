@@ -329,6 +329,10 @@ details.addform>summary,details.more>summary,.addlink{color:var(--accent)}
 .why-cheat{margin-top:8px;border:1px dashed var(--train);background:transparent;color:var(--train);border-radius:10px;padding:7px 10px;font:inherit;font-weight:700;font-size:.85rem;cursor:pointer}
 .why-foot{margin-top:8px!important;color:var(--muted);font-size:.8rem}
 .weight-why.ok{border-color:var(--gold);background:rgba(255,201,61,.08)}
+.weight-why.win{border-color:var(--good);background:rgba(34,227,160,.08)}
+.cheer{margin:10px 2px 0;font-size:.9rem;line-height:1.4;color:var(--ink)}
+.cheer b{color:var(--accent)}
+.weigh-day{margin:6px 0 0;font-size:.82rem;color:var(--muted)}
 .water-quick button{flex:1;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:10px;padding:10px 0;font-weight:700;cursor:pointer}
 .water-quick button:active{background:var(--weight);color:#0B0D10;border-color:var(--weight)}
 .day .dots i.w{background:var(--weight)}
@@ -805,6 +809,7 @@ nav.bottom-nav{display:none}
 
     <section class="today" id="todayCard">
       <div class="hero" id="todayPlan"></div>
+      <p class="cheer" id="cheer"></p>
       <div class="tiles" id="rings"></div>
       <div class="nudges" id="nudges"></div>
     </section>
@@ -817,6 +822,7 @@ nav.bottom-nav{display:none}
         <label>Sommeil (h)<input type="number" id="sleepHours" step="0.05" min="0" max="24" inputmode="decimal" enterkeyhint="next"></label>
         <label>Eau (L)<input type="number" id="water" step="0.25" min="0" max="15" inputmode="decimal" enterkeyhint="done"></label>
       </div>
+      <p class="weigh-day" id="weighDayHint"></p>
       <button type="button" class="scale-off" id="scaleOff" aria-pressed="false">⚖️ Balance indispo</button>
       <div class="water-quick" id="waterQuick" aria-label="Ajouter de l'eau"><button type="button" data-add="0.25">+ 25 cl</button><button type="button" data-add="0.5">+ 50 cl</button><button type="button" data-add="1">+ 1 L</button></div>
       <div class="cheat"><button type="button" id="cheatBtn" aria-pressed="false">🍔 Cheat / écart aujourd'hui</button><input type="text" id="cheatNote" placeholder="Quoi ? ex. pizza + dessert, resto, apéro…" hidden></div>
@@ -1206,7 +1212,7 @@ nav.bottom-nav{display:none}
       <p id="notifStatus" style="margin:0 0 10px;font-weight:600"></p>
       <div class="row" id="notifActions"></div>
       <div id="notifPrefs" class="notif-prefs" hidden></div>
-      <p class="hint" id="notifHint" style="margin:10px 0 0">Chaque rappel n'arrive que s'il est utile : pas de pesée notée, eau en retard, séance pas encore faite.</p>
+      <p class="hint" id="notifHint" style="margin:10px 0 0">Chaque rappel n'arrive que s'il est utile : pesée de la semaine pas notée (le jour de pesée), eau en retard, séance pas encore faite.</p>
     </section>
     <section class="panel" id="remindPanel">
       <h2>Objectifs du jour &amp; rappels</h2>
@@ -1216,7 +1222,8 @@ nav.bottom-nav{display:none}
         <label>Pas / jour (max.)<input type="number" id="goalStepsMax" step="500" min="1000" inputmode="numeric"></label>
         <label>Sommeil (h / nuit)<input type="number" id="goalSleep" step="0.25" min="4" inputmode="decimal"></label>
       </div>
-      <label class="chk" style="margin-top:12px"><input type="checkbox" id="remWeigh"> Rappel de pesée le matin (dans l'app, avant midi)</label>
+      <label style="margin-top:12px">Jour de pesée (1 par semaine)<select id="weighDay"><option value="1">Lundi</option><option value="2">Mardi</option><option value="3">Mercredi</option><option value="4">Jeudi</option><option value="5">Vendredi</option><option value="6">Samedi</option><option value="0">Dimanche</option></select></label>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="remWeigh"> Rappel de pesée le matin du jour de pesée (dans l'app, avant midi)</label>
       <label class="chk" style="margin-top:6px"><input type="checkbox" id="remWater"> Rappel d'eau l'après-midi (sous 60 % de l'objectif après 16 h)</label>
       <span class="save-msg" id="remMsg"></span>
       <p class="hint" style="margin:8px 0 0">Ces deux rappels-là s'affichent discrètement dans la carte « Aujourd'hui ».</p>
@@ -1302,7 +1309,7 @@ function defaultSettings(){
   });
   return {
     programStart:"2026-06-22", eventName:"Murph", eventDate:"2027-05-01", testEvery:4, testSnooze:"",
-    goals:{water:2.5, steps:10000, stepsMax:12000, sleep:8}, reminders:{weigh:true, water:true}, race:{name:"Semi-marathon", date:"", km:21.1, target:""},
+    goals:{water:2.5, steps:10000, stepsMax:12000, sleep:8}, reminders:{weigh:true, water:true}, weighDay:1, race:{name:"Semi-marathon", date:"", km:21.1, target:""},
     vmaTests:[{date:"2026-09-20", vma:12.3, label:"1,6 km en 8'13 (estimation)"}],
     phases:[
       {from:1,to:16,name:"Phase 1 — perte de poids",target:97,detail:"1 écart autorisé par semaine"},
@@ -1407,9 +1414,9 @@ function paceInfo(asOf){
   const ws = Object.values(days).filter(d=>d.weight!=null&&d.date<=asOf).sort((a,b)=>a.date<b.date?-1:1);
   if(!ws.length) return null;
   const last = ws[ws.length-1];
-  const win = ws.filter(d=>d.date>=addDays(last.date,-20));
+  const win = ws.filter(d=>d.date>=addDays(last.date,-34)); // 5 semaines : marche avec une pesée par semaine
   let actual = null;
-  if(win.length>=4 && diffDays(last.date,win[0].date)>=7){
+  if(win.length>=3 && diffDays(last.date,win[0].date)>=14){
     const xs=win.map(d=>diffDays(d.date,win[0].date)), ys=win.map(d=>d.weight), mx=avg(xs), my=avg(ys);
     let nu=0,de=0; xs.forEach((x,i)=>{ nu+=(x-mx)*(ys[i]-my); de+=(x-mx)**2; }); actual = de? nu/de*7 : null;
   }
@@ -1441,7 +1448,7 @@ function paceShort(r){
   const parts=[];
   if(r.actual!=null) parts.push(`actuel ${kgw(r.actual)}`);
   if(r.required!=null && r.label!=="Objectif atteint") parts.push(`nécessaire ${kgw(r.required)}`);
-  if(r.stale>7) parts.push(`dernière pesée il y a ${r.stale} j`);
+  if(r.stale>10) parts.push(`dernière pesée il y a ${r.stale} j`);
   return parts.join(" · ");
 }
 function paceAdvice(r){
@@ -1453,12 +1460,12 @@ function paceAdvice(r){
   if(r.status==="bad") s.push(`Au-delà de ~1 % du poids par semaine, le rythme devient difficile à tenir sans perdre de muscle ni d'énergie à l'entraînement.`);
   if(r.actual!=null){
     const good = Math.sign(r.actual)===Math.sign(r.remaining);
-    s.push(`Ta tendance sur 3 semaines est de ${kgw(r.actual)}${good?"":" : elle va dans le mauvais sens"}.`);
+    s.push(`Ta tendance sur 5 semaines est de ${kgw(r.actual)}${good?"":" : elle va dans le mauvais sens"}.`);
     if(r.projEnd!=null) s.push(`À ce rythme, tu serais vers ${fmtNum(r.projEnd,1)} kg à l'échéance.`);
     if(r.etaDate){ const y=parseIso(r.etaDate).getFullYear(); s.push(r.etaWeeks>52 ? `À ce rythme, il faudrait plus d'un an pour atteindre l'objectif.` : `À ce rythme, objectif atteint vers le ${fmtShort(r.etaDate)}${y!==new Date().getFullYear()?" "+y:""} (semaine ${weekNum(r.etaDate)}).`); }
-  } else s.push(`Il faut au moins 4 pesées sur 7 jours ou plus pour calculer ta tendance.`);
+  } else s.push(`Il faut au moins 3 pesées hebdo (sur 2 semaines ou plus) pour calculer ta tendance.`);
   if(r.status!=="ok"){ const [a,b]=r.realistic; s.push(`Échéance réaliste à un rythme soutenable (0,75 à 1 % par semaine) : semaine ${a.week} à ${b.week} (${fmtShort(a.date)} – ${fmtShort(b.date)}). À valider avec ton coach.`); }
-  if(r.stale>7) s.push(`Ta dernière pesée date du ${fmtShort(r.last.date)} : le calcul se base dessus.`);
+  if(r.stale>10) s.push(`Ta dernière pesée date du ${fmtShort(r.last.date)} : le calcul se base dessus.`);
   return s.join(" ");
 }
 function remainingTxt(w,target){ const r=w-target; return r>0 ? `reste ${fmtNum(r,1)} kg à perdre` : r<0 ? `encore ${fmtNum(-r,1)} kg à prendre jusqu'à ~${fmtNum(target,1)} kg` : `objectif de ${fmtNum(target,1)} kg atteint`; }
@@ -1716,7 +1723,7 @@ async function doSave(){
 }
 $("#saveRetry").onclick=()=>{ dirty=true; doSave(); };
 function stable(o){ if(Array.isArray(o)) return "["+o.map(stable).join(",")+"]"; if(o&&typeof o==="object") return "{"+Object.keys(o).filter(k=>k!=="updatedAt").sort().map(k=>JSON.stringify(k)+":"+stable(o[k])).join(",")+"}"; return JSON.stringify(o===undefined?null:o); }
-function prevValue(date,field){ for(let i=1;i<=10;i++){ const v=days[addDays(date,-i)]?.[field]; if(v!=null&&v!=="") return {v,i}; } return null; }
+function prevValue(date,field){ for(let i=1;i<=14;i++){ const v=days[addDays(date,-i)]?.[field]; if(v!=null&&v!=="") return {v,i}; } return null; }
 window.addEventListener("pagehide",()=>{ if(dirty&&current){ readForm(); days[current.date]=clone(current); saveLocal(); store.save(clone(current)).catch(()=>{}); } });
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden" && dirty) doSave(); });
 function loadDay(date){
@@ -1736,9 +1743,9 @@ function loadDay(date){
   ["sleepQuality","energy","stress","soreness"].forEach(f=>{ draft[f]=current[f]; paint(f); });
   // placeholders : dernière valeur connue
   const ph = (id,field,fmt,fallback) => { const pv=prevValue(date,field); $(id).placeholder = pv ? `${pv.i===1?"hier":"j−"+pv.i} : ${fmt(pv.v)}` : fallback; };
-  ph("#weight","weight",v=>fmtNum(v,1),"ex. 105,8"); ph("#steps","steps",v=>fmtNum(v),"ex. 12000"); ph("#sleepHours","sleepHours",v=>fmtNum(v,2),"ex. 7,5");
+  $("#weight").placeholder=weightPh(date); ph("#steps","steps",v=>fmtNum(v),"ex. 12000"); ph("#sleepHours","sleepHours",v=>fmtNum(v,2),"ex. 7,5");
   // pré-remplissage de ce qui change peu (enregistré seulement si tu modifies quelque chose)
-  paintWeightWhy(); paintScale();
+  paintWeightWhy(); paintScale(); paintWeighHint();
   dirty=false; setSave(days[date]?"ok":"", days[date]?"✓ Enregistré":"Nouvelle journée — tape une valeur, elle s'enregistre toute seule");
   cancelEdit();
   loadBody();
@@ -1772,8 +1779,8 @@ function paintScale(){
 }
 $("#scaleOff").onclick=async()=>{
   S.scaleOff = S.scaleOff ? false : (current?.date || todayIso());
-  if(!S.scaleOff){ const pv=current && prevValue(current.date,"weight"); $("#weight").placeholder = pv ? `${pv.i===1?"hier":"j−"+pv.i} : ${fmtNum(pv.v,1)}` : "ex. 105,8"; }
-  paintScale(); markDirty(); renderToday();
+  if(!S.scaleOff && current) $("#weight").placeholder=weightPh(current.date);
+  paintScale(); paintWeighHint(); markDirty(); renderToday();
   try{ await saveSettings(); }catch(e){}
 };
 $("#weight").addEventListener("change",async()=>{ if(S.scaleOff && num($("#weight").value)!=null){ S.scaleOff=false; paintScale(); renderToday(); try{ await saveSettings(); }catch(e){} } });
@@ -1782,10 +1789,54 @@ $("#weight").addEventListener("change",async()=>{ if(S.scaleOff && num($("#weigh
 function paintCheat(on){ $("#cheatBtn").setAttribute("aria-pressed", String(on)); $("#cheatBtn").textContent = on ? "🍔 Cheat noté · touche pour retirer" : "🍔 Cheat / écart aujourd'hui"; $("#cheatNote").hidden = !on; }
 $("#cheatBtn").onclick=()=>{ const on=$("#cheatBtn").getAttribute("aria-pressed")!=="true"; paintCheat(on); if(on) $("#cheatNote").focus(); markDirty(); paintWeightWhy(); renderToday(); };
 $("#cheatNote").addEventListener("input",()=>{ markDirty(); paintWeightWhy(); renderToday(); });
-$("#weight").addEventListener("input",()=>paintWeightWhy()); $("#sleepHours").addEventListener("input",()=>paintWeightWhy());
+$("#weight").addEventListener("input",()=>{ paintWeightWhy(); paintWeighHint(); }); $("#sleepHours").addEventListener("input",()=>paintWeightWhy());
 const isCheat = (d) => { const x = d===current?.date ? {ecart: $("#cheatBtn").getAttribute("aria-pressed")==="true", ecartNote:$("#cheatNote").value.trim()} : days[d]; return x?.ecart ? x : null; };
 // cheats de la semaine (lundi → dimanche) de « date », hors « date » elle-même
 const DOWF = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+/* ---------- pesée hebdomadaire ---------- */
+const weighDow = () => { const n=Number(S.weighDay); return Number.isInteger(n)&&n>=0&&n<=6 ? n : 1; };
+const isWeighDay = d => parseIso(d).getDay()===weighDow();
+const lastWeighDay = d => { for(let i=0;i<7;i++){ const x=addDays(d,-i); if(isWeighDay(x)) return x; } return d; };
+const nextWeighDay = d => { for(let i=1;i<=7;i++){ const x=addDays(d,i); if(isWeighDay(x)) return x; } return d; };
+const weighedBetween = (a,b) => { for(let x=a; x<=b; x=addDays(x,1)){ const w = x===current?.date ? num($("#weight").value) : days[x]?.weight; if(w!=null) return x; } return null; };
+function paintWeighHint(){
+  const el=$("#weighDayHint"); if(!el || !current) return;
+  const d=current.date, w=num($("#weight").value), lw=lastWeighDay(d), done=weighedBetween(lw,d);
+  if(S.scaleOff){ el.textContent=""; return; }
+  if(isWeighDay(d)) el.innerHTML = w!=null ? `⚖️ Pesée de la semaine notée ✓` : `⚖️ <b>C'est le jour de la pesée</b> : au réveil, après les toilettes, avant de manger ou boire.`;
+  else if(!done && d<=todayIso()) el.innerHTML = `⚖️ Pesée de ${DOWF[weighDow()]} pas notée : fais-la au réveil, à jeun, dès que tu peux.`;
+  else el.textContent = `⚖️ Une pesée par semaine suffit · prochaine : ${DOWF[weighDow()]} ${fmtShort(nextWeighDay(d)).replace(/\.$/,"")}.`;
+}
+function weightPh(date){ const pv=prevValue(date,"weight"); return pv ? `${pv.i===1?"hier":pv.i===7?"sem. dern.":"j−"+pv.i} : ${fmtNum(pv.v,1)}` : "ex. 105,8"; }
+/* ---------- messages d'encouragement ---------- */
+const CHEERS = [
+  "La régularité bat l'intensité. Une séance de plus dans le carnet, c'est ça qui compte.",
+  "Pas besoin d'être motivé, juste d'être là. Le reste suit.",
+  "Pas parfait, mais constant : c'est comme ça qu'on change de corps.",
+  "Ce que tu fais aujourd'hui, la balance le montrera dans quelques semaines.",
+  "Un écart ne casse rien : on reprend au repas suivant, sans rattraper.",
+  "Le vrai défi, c'est de tenir le même programme 8 semaines. Tu es dessus.",
+  "Le meilleur entraînement, c'est celui que tu fais vraiment.",
+  "Bien dormir, marcher, s'entraîner : rien de compliqué, juste à répéter.",
+  "Chaque semaine complète, c'est une preuve de plus que tu tiens tes engagements.",
+  "Tu ne te bats contre personne d'autre que le toi de la semaine dernière.",
+];
+function cheerLines(d){
+  const L=[], mon=mondayOf(d), W=weekDone(mon), T=TGT(mon), st=streak(), dow=parseIso(d).getDay();
+  const left=Math.max(0,(T.r||0)-W.r-(W.exR||0));
+  if(T.r){ if(!left) L.push({p:3, t:`🏆 <b>Semaine validée</b> : ${W.r}/${T.r} séances. Le reste, c'est du bonus.`});
+    else if(W.r>0) L.push({p:(dow===0||dow>=5)?3:1, t:`💪 <b>${W.r}/${T.r} séances</b> cette semaine : plus que ${left}${left===1?", tu y es presque":""}.`}); }
+  if(st>=1) L.push({p:2, t:`🔥 <b>${st} semaine${st>1?"s":""} complète${st>1?"s":""} d'affilée</b>. Ne casse pas la série.`});
+  const ws=Object.values(days).filter(x=>x.weight!=null && x.date<=d).sort((a,b)=>a.date<b.date?-1:1);
+  if(ws.length>=2){ const lost=ws[0].weight-ws.at(-1).weight; if(lost>=0.5) L.push({p:2, t:`📉 <b>−${fmtNum(lost,1)} kg</b> depuis ta première pesée (${fmtShort(ws[0].date).replace(/\.$/,"")}). Ça se voit déjà.`});
+    const tg=Number(S.targetWeight); if(tg && ws.at(-1).weight>tg){ const r=ws.at(-1).weight-tg; if(r<=3) L.push({p:3, t:`🎯 Plus que <b>${fmtNum(r,1)} kg</b> avant ${fmtNum(tg,0)} kg. La ligne d'arrivée est en vue.`}); } }
+  return L;
+}
+function cheerFor(d){
+  const seed=[...d].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7), L=cheerLines(d);
+  const top=L.filter(x=>x.p>=3), pool = top.length ? top : (seed%3===0 || !L.length) ? [{t:"✨ "+CHEERS[seed%CHEERS.length]}] : L;
+  return pool[seed%pool.length].t;
+}
 function weekCheats(date){ const m=mondayOf(date), out=[]; for(let i=0;i<7;i++){ const d=addDays(m,i); if(d===date) continue; const c=isCheat(d); if(c) out.push({d, note:c.ecartNote||""}); } return out; }
 const cheatTxt = c => `${DOWF[parseIso(c.d).getDay()]}${c.note?" · "+esc(c.note):""}`;
 function paintCheatWarn(){
@@ -1805,9 +1856,9 @@ const WHY_Q = [
 ];
 const avgW = (from, to) => { const v=[]; for(let d=from; d<=to; d=addDays(d,1)){ const w = d===current?.date ? num($("#weight").value) : days[d]?.weight; if(w!=null) v.push(Number(w)); } return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; };
 function whyFacts(date, pv){
-  const span=Math.max(2, pv.i), f={muscu:[], run:[], cheat:null, sleep:null};
+  const span=Math.min(7, Math.max(2, pv.i)), f={muscu:[], run:[], cheat:null, sleep:null};
   for(let i=1;i<=span;i++){ const d=addDays(date,-i), when = i===1?"hier":i===2?"avant-hier":"il y a "+i+" jours";
-    (days[d]?.sessions||[]).forEach(x=>{ const k=kindOf(x);
+    if(i<=2) (days[d]?.sessions||[]).forEach(x=>{ const k=kindOf(x);
       if(k==="run" || x.type==="Course" || x.run?.km>0 && k!=="renfo") f.run.push({when, km:Number(x.run?.km)||0});
       else if(k==="renfo" || k==="wod" || x.sets || x.exercises?.length) f.muscu.push({when, name:x.title||B7[x.b7]?.short||"séance"}); });
     const c=isCheat(d); if(c && !f.cheat) f.cheat={when, note:c.ecartNote}; }
@@ -1817,8 +1868,25 @@ function whyFacts(date, pv){
 function paintWeightWhy(){
   paintCheatWarn();
   const el=$("#weightWhy"), date=current?.date, w=num($("#weight").value), pv=date && prevValue(date,"weight");
-  el.hidden=true; $("#cheatTips").hidden = !(isCheat(date)); if(w==null || !pv) return;
-  const dlt=w-Number(pv.v); if(dlt<0.45) return; // questionnaire seulement pour une vraie hausse (≈ 0,5 kg et plus)
+  el.hidden=true; $("#cheatTips").hidden = !(isCheat(date)); if(w==null) return;
+  const wk = pv && pv.i>=4, since = !pv ? "" : pv.i===1 ? "depuis hier" : wk ? (pv.i===7?"depuis la semaine dernière":`depuis ta pesée du ${fmtShort(addDays(date,-pv.i)).replace(/\.$/,"")}`) : `en ${pv.i} jours`;
+  const all=Object.values(days).filter(x=>x.weight!=null && x.date<date).sort((a,b)=>a.date<b.date?-1:1), first=all[0];
+  const tot = first ? first.weight-w : 0, tg=Number(S.targetWeight)||null;
+  const totTxt = first && tot>=0.3 ? ` Ça fait <b>−${fmtNum(tot,1)} kg</b> depuis le ${fmtShort(first.date).replace(/\.$/,"")}.` : "";
+  const tgTxt = tg && w>tg ? ` Encore ${fmtNum(w-tg,1)} kg jusqu'à ${fmtNum(tg,0)} kg.` : tg && w<=tg ? ` 🎯 <b>Objectif de ${fmtNum(tg,0)} kg atteint !</b>` : "";
+  if(!pv){ if(!first){ el.className="weight-why win"; el.innerHTML=`<p class="why-head">👍 <b>Première pesée notée.</b> C'est ton point de départ : on compare chaque semaine à partir d'ici.</p>`; el.hidden=false; } return; }
+  const dlt=w-Number(pv.v);
+  if(dlt<0.45){ // baisse ou stable : on encourage
+    const bar = Math.floor(Number(pv.v))>Math.floor(w) && dlt<0 ? Math.floor(Number(pv.v)) : null;
+    const seed=[...date].reduce((a,c)=>a+c.charCodeAt(0),0);
+    const down=["Le travail paie, continue exactement comme ça.","Semaine propre, ça se voit. Garde le rythme.","C'est la régularité qui fait ça. Bravo.","Rien de magique : des séances, des pas, du sommeil. Et ça marche."];
+    const flat=["Une semaine stable, ça arrive : l'eau masque souvent la graisse perdue. La semaine prochaine, ça bouge.","Le poids ne descend pas en ligne droite. Garde le cap, la tendance compte plus qu'une pesée.","Si tes séances sont faites, ne change rien : les paliers passent tout seuls."];
+    el.className = "weight-why "+(dlt<=-0.2?"win":"ok");
+    el.innerHTML = dlt<=-0.2
+      ? `<p class="why-head">🎉 <b>−${fmtNum(-dlt,1)} kg ${since}</b>${bar?` · 🏅 <b>sous les ${bar} kg !</b>`:""}</p><p>${down[seed%down.length]}${totTxt}${tgTxt}</p>`
+      : `<p class="why-head">💪 <b>${dlt>0.04?"+":dlt<-0.04?"−":"±"}${fmtNum(Math.abs(dlt),1)} kg ${since}</b> : stable.</p><p>${flat[seed%flat.length]}${totTxt}${tgTxt}</p>`;
+    el.hidden=false; return;
+  } // questionnaire seulement pour une vraie hausse (≈ 0,5 kg et plus)
   const f=whyFacts(date, pv), A=current.whyUp||{}, causes=[];
   if(f.cheat) A.excess=true;
   if(f.muscu.length) causes.push(`💪 <b>Séance de muscu ${f.muscu[0].when}</b> : les muscles retiennent de l'eau pour se réparer (0,5 à 1 kg pendant 1 à 3 jours), surtout au début d'un programme.`);
@@ -1834,17 +1902,18 @@ function paintWeightWhy(){
   const m1=avgW(addDays(date,-6),date), m0=avgW(addDays(date,-13),addDays(date,-7)), tr = m1!=null&&m0!=null ? m1-m0 : null;
   const fat = dlt*7700; // ce qu'il faudrait manger en trop pour que ce soit de la graisse
   let head, cls="weight-why";
-  if(causes.length && !A.excess){ head=`✅ <b>+${fmtNum(dlt,1)} kg ${pv.i===1?"depuis hier":`en ${pv.i} jours`}</b> : c'est normal, c'est de l'eau.`; cls+=" ok"; }
+  if(causes.length && !A.excess){ head=`✅ <b>+${fmtNum(dlt,1)} kg ${since}</b> : c'est normal, c'est de l'eau.`; cls+=" ok"; }
   else if(A.excess){ head=`🍔 <b>+${fmtNum(dlt,1)} kg</b> : normal après un excès, c'est surtout de l'eau.`; cls+=" ok"; }
-  else if(unanswered.length){ head=`📈 <b>+${fmtNum(dlt,1)} kg ${pv.i===1?"depuis hier":`en ${pv.i} jours`}</b>. On regarde pourquoi ?`; }
-  else { head=`🤔 <b>+${fmtNum(dlt,1)} kg</b> sans cause évidente : ça arrive (digestion, hormones, transit). Une variation d'un jour ne veut rien dire.`; }
+  else if(unanswered.length){ head=`📈 <b>+${fmtNum(dlt,1)} kg ${since}</b>. On regarde pourquoi ?`; }
+  else { head=`🤔 <b>+${fmtNum(dlt,1)} kg</b> sans cause évidente : ça arrive (digestion, hormones, transit). ${wk?"Une semaine ne fait pas une tendance : on juge sur 3 ou 4 pesées.":"Une variation d'un jour ne veut rien dire."}`; }
   el.className=cls;
   el.innerHTML = `<p class="why-head">${head}</p>
     ${causes.length?`<ul class="why-list">${causes.map(c=>`<li>${c}</li>`).join("")}</ul>`:""}
-    ${asked.map(q=>`<div class="why-q"><span>${q.q}</span><div class="seg"><button type="button" data-why="${q.k}" data-v="1" aria-pressed="${A[q.k]===true}">Oui</button><button type="button" data-why="${q.k}" data-v="0" aria-pressed="${A[q.k]===false}">Non</button></div></div>`).join("")}
+    ${asked.map(q=>`<div class="why-q"><span>${wk&&q.k==="excess"?"Un excès ces derniers jours (resto, apéro, grignotage) ?":q.q}</span><div class="seg"><button type="button" data-why="${q.k}" data-v="1" aria-pressed="${A[q.k]===true}">Oui</button><button type="button" data-why="${q.k}" data-v="0" aria-pressed="${A[q.k]===false}">Non</button></div></div>`).join("")}
     ${missing ? `<div class="why-add"><span>Note ce qui manque, l'analyse se met à jour :</span><button type="button" class="why-cheat" data-addk="R">🏃 + Course hier</button><button type="button" class="why-cheat" data-addk="${B7_PLAN.find(p=>addDays(mondayOf(y),p.dow)===y)?.k||"X"}">💪 + Séance hier</button></div>` : ""}
     ${A.excess && !f.cheat && !isCheat(addDays(date,-1)) ? `<button type="button" class="why-cheat" id="whyCheat">🍔 Noter un cheat hier</button>` : ""}
-    <p class="why-foot">Pour prendre ${fmtNum(dlt,1)} kg de vraie graisse, il faudrait ~${fmtNum(Math.round(fat/100)*100)} kcal en trop en une journée.${tr!=null?` <b>Moyenne 7 jours : ${fmtNum(m1,1)} kg (${tr<=0?"":"+"}${fmtNum(tr,1)} vs la semaine d'avant)</b>${tr<0?" : tu avances 👍":tr<0.3?" : stable, à surveiller.":" : elle monte, regarde ton alimentation cette semaine."}`:" Juge plutôt ta moyenne sur 7 jours."}</p>`;
+    <p class="why-foot">Pour prendre ${fmtNum(dlt,1)} kg de vraie graisse, il faudrait ~${fmtNum(Math.round(fat/100)*100)} kcal en trop ${wk?`en ${pv.i} jours (≈ ${fmtNum(Math.round(fat/pv.i/100)*100)} par jour)`:"en une journée"}.${wk ? (b=>b?` <b>Sur 3 semaines : ${w-b.weight<=0?"−":"+"}${fmtNum(Math.abs(w-b.weight),1)} kg</b>${w-b.weight<0?" : la tendance descend toujours 👍":" : on resserre un peu l'alimentation cette semaine, sans rien changer d'extrême."}`:"")(all.filter(x=>x.date>=addDays(date,-28)&&x.date<=addDays(date,-14))[0]) : tr!=null?` <b>Moyenne 7 jours : ${fmtNum(m1,1)} kg (${tr<=0?"":"+"}${fmtNum(tr,1)} vs la semaine d'avant)</b>${tr<0?" : tu avances 👍":tr<0.3?" : stable, à surveiller.":" : elle monte, regarde ton alimentation cette semaine."}`:" Juge plutôt ta moyenne sur 7 jours."}</p>
+    <p class="why-foot">💪 Une pesée qui monte ne change rien à ton travail. On continue le plan, sans compenser.</p>`;
   el.hidden=false; $("#cheatTips").hidden = !A.excess;
   $$("#weightWhy [data-why]").forEach(b=>b.onclick=()=>{ current.whyUp={...(current.whyUp||{}), [b.dataset.why]: b.dataset.v==="1"}; markDirty(); paintWeightWhy(); });
   $$("#weightWhy [data-addk]").forEach(b=>b.onclick=()=>{ if(dirty) doSave(); current.whyUp={...(current.whyUp||{}), logged:null}; showTab("b7"); b7Open(y, b.dataset.addk); $("#b7Log")?.scrollIntoView?.({behavior:"smooth",block:"start"}); });
@@ -3118,7 +3187,7 @@ $("#b7Save").onclick=async()=>{
   try{ await b7Write(date, list=>{ if(from && !P.multi) list=list.filter(x=>!(x.b7===b7Kind && x.id!==s.id)); const i=list.findIndex(x=>x.id===s.id); if(i>=0) list[i]=s; else list.push(s); return list; });
     if(from) await b7Write(from, list=>list.filter(x=>x.id!==s.id));
     b7EditId = s.id; b7Orig = {id:s.id, date};
-    $("#b7Msg").textContent="✓ Séance enregistrée"; $("#b7Msg").className="save-msg ok"; $("#b7Del").hidden=false; renderB7Form(); $("#b7Msg").innerHTML = (recs.length ? `🏆 <b>Record !</b> ${esc(recs.join(" · "))}` : "✓ Séance enregistrée") + " · tu peux la partager 📤"; $("#b7Msg").className="save-msg ok"+(recs.length?" rec-msg":""); }
+    $("#b7Msg").textContent="✓ Séance enregistrée"; $("#b7Msg").className="save-msg ok"; $("#b7Del").hidden=false; renderB7Form(); $("#b7Msg").innerHTML = (recs.length ? `🏆 <b>Record !</b> ${esc(recs.join(" · "))}` : "✓ Séance enregistrée") + (prev ? " · tu peux la partager 📤" : " · "+sessionCheer(date, s)); $("#b7Msg").className="save-msg ok"+(recs.length?" rec-msg":""); }
   catch(e){ $("#b7Msg").textContent="Enregistrée sur l'appareil, synchronisation plus tard."; }
   if(from && $("#b7Msg").classList.contains("ok") && !$("#b7Msg").classList.contains("rec-msg")) $("#b7Msg").textContent=`✓ Séance déplacée au ${fmtShort(date)}`;
   btn.disabled=false; renderB7Week(); renderB7Hist(); renderStrength(); renderB7Recent(); renderWeek();
@@ -3130,6 +3199,13 @@ $("#b7Del").onclick=async()=>{
   b7EditId=null; b7Orig=null; $("#b7Date").value=date;
   renderB7Form(); renderB7Week(); renderB7Hist(); renderB7Recent();
 };
+function sessionCheer(date, s){
+  const mon=mondayOf(date), W=weekDone(mon), T=TGT(mon), left=Math.max(0,(T.r||0)-W.r-(W.exR||0));
+  if(B7[s.b7]?.bonus) return "★ Bonus fait, respect 🔥";
+  if(kindOf(s)==="run") return ["Bien couru 🏃","Des kilomètres en plus dans les jambes 👟","Sortie notée, bravo 🏃"][W.c%3];
+  if(isForce(s)) return left ? `${W.r}/${T.r} cette semaine, plus que ${left} 💪` : `${W.r}/${T.r} : semaine validée 🏆`;
+  return "Bien joué 💪";
+}
 function renderB7Recent(){
   const L=b7Sessions().slice(-12).reverse();
   $("#b7Recent").innerHTML = L.length ? L.map(x=>{ const P=B7[x.b7]||{}; const det = x.wod ? wodDet(x) : x.run ? [x.run.km?fmtNum(x.run.km,1)+" km":"", x.run.dur ? (/^\d+$/.test(x.run.dur)? x.run.dur+" min" : x.run.dur) : ""].filter(Boolean).join(" · ") : (n=>`${n} série${n>1?"s":""} notée${n>1?"s":""}`)(Object.values(x.sets||{}).reduce((a,v)=>a+v.filter(z=>z.r!=null).length,0));
@@ -3284,7 +3360,7 @@ function renderToday(){
   // rappels discrets
   const n=[], h=new Date().getHours(), R=S.reminders||{};
   if(isToday){
-    if(R.weigh!==false && v.weight==null && !S.scaleOff && h<12) n.push("⚖️ <span>Pense à ta pesée du matin.</span>");
+    if(R.weigh!==false && v.weight==null && !S.scaleOff && h<12){ if(isWeighDay(d)) n.push("⚖️ <span><b>Jour de pesée</b> : au réveil, à jeun, après les toilettes.</span>"); else if(!weighedBetween(lastWeighDay(d),d)) n.push(`⚖️ <span>Pesée de ${DOWF[weighDow()]} pas notée : fais-la ce matin si tu es à jeun.</span>`); }
     if(R.water!==false && h>=16 && (v.water||0) < g.water*0.6) n.push(`💧 <span>${fmtNum(v.water||0,2)} L pour l'instant : encore ${fmtNum(g.water-(v.water||0),2)} L pour l'objectif.</span>`);
     const wc=weekCheats(d).concat(isCheat(d)?[{d, note:isCheat(d).ecartNote||""}]:[]).sort((a,b)=>a.d<b.d?-1:1);
     if(wc.length===1) n.push(`🍔 <span>Cheat de la semaine déjà fait (${cheatTxt(wc[0])}). On reste carré jusqu'à lundi.</span>`);
@@ -3292,6 +3368,7 @@ function renderToday(){
     if(parseIso(d).getDay()===0) n.push(`📊 <span>C'est dimanche : ton <a href="#" id="toRecap">récap de la semaine</a> est prêt.</span>`);
   }
   $("#nudges").innerHTML = n.map(x=>`<div class="nudge">${x}</div>`).join("");
+  try{ $("#cheer").innerHTML = cheerFor(d); }catch(e){ $("#cheer").textContent=""; }
   $("#toRecap") && ($("#toRecap").onclick=e=>{ e.preventDefault(); weekOffset=0; showTab("sem"); });
 }
 ["#weight","#steps","#sleepHours","#water"].forEach(id=>$(id).addEventListener("input",renderToday));
@@ -3515,17 +3592,19 @@ function renderRemind(){
   const g=G(), R=S.reminders||{};
   $("#goalWater").value=g.water; $("#goalSteps").value=g.steps; $("#goalStepsMax").value=g.stepsMax; $("#goalSleep").value=g.sleep;
   $("#remWeigh").checked = R.weigh!==false; $("#remWater").checked = R.water!==false;
+  $("#weighDay").value = String(weighDow());
 }
 async function saveRemind(){
   const st=num($("#goalSteps").value)||10000;
   S.goals={water:num($("#goalWater").value)||2.5, steps:st, stepsMax:Math.max(st, num($("#goalStepsMax").value)||st), sleep:num($("#goalSleep").value)||8, v2:true};
   S.reminders={weigh:$("#remWeigh").checked, water:$("#remWater").checked};
-  renderToday();
+  S.weighDay=Number($("#weighDay").value);
+  renderToday(); paintWeighHint();
   try{ await saveSettings(); $("#remMsg").textContent="Enregistré ✓"; $("#remMsg").className="save-msg ok"; }catch(e){ $("#remMsg").textContent="Enregistré sur l'appareil."; }
   setTimeout(()=>$("#remMsg").textContent="",2000);
 }
 ["#goalWater","#goalSteps","#goalStepsMax","#goalSleep"].forEach(id=>$(id).addEventListener("change",saveRemind));
-["#remWeigh","#remWater"].forEach(id=>$(id).addEventListener("change",saveRemind));
+["#remWeigh","#remWater","#weighDay"].forEach(id=>$(id).addEventListener("change",saveRemind));
 
 /* ---------- notifications push ---------- */
 const NOTIF_LBL = {
@@ -4328,6 +4407,7 @@ function renderAll(reloadForm){
   if(reloadForm || !current) loadDay(current?current.date:todayIso());
   else if(!dirty && !(days[current.date] ? stable(days[current.date])===stable(current) : !current.sessions.length && current.weight==null)) loadDay(current.date);
   else renderWeek();
+  if(current){ if(!S.scaleOff) $("#weight").placeholder=weightPh(current.date); paintWeighHint(); } // données arrivées du serveur après l'affichage
   renderOthers();
 }
 
