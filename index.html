@@ -2720,13 +2720,16 @@ function fillMerge(cur, inc){
   if(!cur) return inc;
   const out = clone(cur);
   for(const k of Object.keys(inc)){
-    if(k==="sessions"){ const have=new Set((out.sessions||[]).map(s=>s.tpl)); (inc.sessions||[]).forEach(s=>{ if(!have.has(s.tpl)) (out.sessions=out.sessions||[]).push(s); }); continue; }
+    if(k==="sessions"){ const del=new Set([...(out.delSessions||[]), ...(inc.delSessions||[])]), has=s=>(out.sessions||[]).some(x=>(s.id && x.id===s.id) || (!s.id && s.tpl && x.tpl===s.tpl) || (x.b7 && x.b7===s.b7 && !B7[s.b7]?.multi && JSON.stringify(x.sets||x.run||x.wod||null)===JSON.stringify(s.sets||s.run||s.wod||null)));
+      (inc.sessions||[]).forEach(s=>{ if(!(s.id && del.has(s.id)) && !has(s)) (out.sessions=out.sessions||[]).push({...s, at:s.at||Date.now()}); }); continue; } // séance par séance (par id), sans ressusciter une séance supprimée
+    if(k==="delSessions"||k==="updatedAt") continue;
     if(k==="note"){ if(inc.note && !String(out.note||"").includes(inc.note)) out.note = out.note ? out.note+" · "+inc.note : inc.note; continue; }
     if(k==="dayType"){ if(!out.dayType) out.dayType = inc.dayType; continue; }
     if(k==="ecart"){ if(!out.ecart && inc.ecart){ out.ecart=true; if(!out.ecartNote) out.ecartNote=inc.ecartNote||""; } continue; }
     if(isEmptyVal(out[k]) && !isEmptyVal(inc[k])) out[k]=inc[k];
   }
   if((out.sessions||[]).length && !cur.dayType) out.dayType = planOn().id;
+  out.updatedAt = new Date().toISOString();
   return out;
 }
 $("#xferApply").onclick=async()=>{
