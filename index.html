@@ -1222,6 +1222,7 @@ nav.bottom-nav{display:none}
         <label>Pas / jour (max.)<input type="number" id="goalStepsMax" step="500" min="1000" inputmode="numeric"></label>
         <label>Sommeil (h / nuit)<input type="number" id="goalSleep" step="0.25" min="4" inputmode="decimal"></label>
       </div>
+      <label class="chk" style="margin-top:12px"><input type="checkbox" id="freeDays"> Séances à jours libres : je choisis quel jour je fais chaque séance</label>
       <label style="margin-top:12px">Jour de pesée (1 par semaine)<select id="weighDay"><option value="1">Lundi</option><option value="2">Mardi</option><option value="3">Mercredi</option><option value="4">Jeudi</option><option value="5">Vendredi</option><option value="6">Samedi</option><option value="0">Dimanche</option></select></label>
       <label class="chk" style="margin-top:8px"><input type="checkbox" id="remWeigh"> Rappel de pesée le matin du jour de pesée (dans l'app, avant midi)</label>
       <label class="chk" style="margin-top:6px"><input type="checkbox" id="remWater"> Rappel d'eau l'après-midi (sous 60 % de l'objectif après 16 h)</label>
@@ -1910,7 +1911,7 @@ function paintWeightWhy(){
   el.innerHTML = `<p class="why-head">${head}</p>
     ${causes.length?`<ul class="why-list">${causes.map(c=>`<li>${c}</li>`).join("")}</ul>`:""}
     ${asked.map(q=>`<div class="why-q"><span>${wk&&q.k==="excess"?"Un excès ces derniers jours (resto, apéro, grignotage) ?":q.q}</span><div class="seg"><button type="button" data-why="${q.k}" data-v="1" aria-pressed="${A[q.k]===true}">Oui</button><button type="button" data-why="${q.k}" data-v="0" aria-pressed="${A[q.k]===false}">Non</button></div></div>`).join("")}
-    ${missing ? `<div class="why-add"><span>Note ce qui manque, l'analyse se met à jour :</span><button type="button" class="why-cheat" data-addk="R">🏃 + Course hier</button><button type="button" class="why-cheat" data-addk="${B7_PLAN.find(p=>addDays(mondayOf(y),p.dow)===y)?.k||"X"}">💪 + Séance hier</button></div>` : ""}
+    ${missing ? `<div class="why-add"><span>Note ce qui manque, l'analyse se met à jour :</span><button type="button" class="why-cheat" data-addk="R">🏃 + Course hier</button><button type="button" class="why-cheat" data-addk="${(FREE()?nextFree(mondayOf(y)):B7_PLAN.find(p=>addDays(mondayOf(y),p.dow)===y)?.k)||"X"}">💪 + Séance hier</button></div>` : ""}
     ${A.excess && !f.cheat && !isCheat(addDays(date,-1)) ? `<button type="button" class="why-cheat" id="whyCheat">🍔 Noter un cheat hier</button>` : ""}
     <p class="why-foot">Pour prendre ${fmtNum(dlt,1)} kg de vraie graisse, il faudrait ~${fmtNum(Math.round(fat/100)*100)} kcal en trop ${wk?`en ${pv.i} jours (≈ ${fmtNum(Math.round(fat/pv.i/100)*100)} par jour)`:"en une journée"}.${wk ? (b=>b?` <b>Sur 3 semaines : ${w-b.weight<=0?"−":"+"}${fmtNum(Math.abs(w-b.weight),1)} kg</b>${w-b.weight<0?" : la tendance descend toujours 👍":" : on resserre un peu l'alimentation cette semaine, sans rien changer d'extrême."}`:"")(all.filter(x=>x.date>=addDays(date,-28)&&x.date<=addDays(date,-14))[0]) : tr!=null?` <b>Moyenne 7 jours : ${fmtNum(m1,1)} kg (${tr<=0?"":"+"}${fmtNum(tr,1)} vs la semaine d'avant)</b>${tr<0?" : tu avances 👍":tr<0.3?" : stable, à surveiller.":" : elle monte, regarde ton alimentation cette semaine."}`:" Juge plutôt ta moyenne sur 7 jours."}</p>
     <p class="why-foot">💪 Une pesée qui monte ne change rien à ton travail. On continue le plan, sans compenser.</p>`;
@@ -2944,8 +2945,8 @@ Object.assign(FB_SES, {
     FBX("goblet_wod","Goblet squat",5,15,15,10),
     FBX("corde","Corde à sauter (ou jumping jacks)",5,60,60,60,{time:true,tip:"Pas de corde : jumping jacks pendant 1 min."})]},
 });
-const FB_RULES = ["Progression : haut de la fourchette sur toutes les séries → <b>+charge</b> la séance suivante.","Repos : <b>2–3 min</b> jambes et gros mouvements, <b>60–90 s</b> le reste.","Garde 1–2 reps en réserve, pas d'échec systématique.","Élévations latérales : léger, sans élan, descente contrôlée.","Dips : buste droit, descente à 90°, lester au-delà de 12 reps.","Squat : charge où 12 reps est vraiment dur.","Semaine allégée (<b>moitié des séries</b>) toutes les 6 à 8 semaines.","Objectif 8 semaines : <b>3 séances chaque semaine</b>, sans rien ajouter.","4e séance <b>facultative</b> au choix : Bonus D (muscu) ou Bonus WOD (cardio). Elle ne compte pas dans l'objectif : à faire seulement si tu es frais."];
-function fbProgram(){ return {id:"fb3", builtin:true, name:"Full Body · 3 séances", tag:"Musculation · 8 semaines", desc:"Lundi A, mercredi B, vendredi C. Objectif 8 semaines : 3 séances chaque semaine, sans rien ajouter. Tes courses restent notées à part avec + Course.", start:S?.fbStart || "2026-11-23", deloadEvery:7, rules:FB_RULES,
+const FB_RULES = ["Progression : haut de la fourchette sur toutes les séries → <b>+charge</b> la séance suivante.","Repos : <b>2–3 min</b> jambes et gros mouvements, <b>60–90 s</b> le reste.","Garde 1–2 reps en réserve, pas d'échec systématique.","Élévations latérales : léger, sans élan, descente contrôlée.","Dips : buste droit, descente à 90°, lester au-delà de 12 reps.","Squat : charge où 12 reps est vraiment dur.","Semaine allégée (<b>moitié des séries</b>) toutes les 6 à 8 semaines.","Objectif 8 semaines : <b>3 séances chaque semaine</b>, sans rien ajouter.","Tu choisis tes jours : enchaîne A → B → C dans l'ordre et garde <b>au moins 1 jour de repos</b> entre deux séances quand c'est possible.","4e séance <b>facultative</b> au choix : Bonus D (muscu) ou Bonus WOD (cardio). Elle ne compte pas dans l'objectif : à faire seulement si tu es frais."];
+function fbProgram(){ return {id:"fb3", builtin:true, name:"Full Body · 3 séances", tag:"Musculation · 8 semaines", desc:(S?.freeDays===false?"Lundi A, mercredi B, vendredi C.":"Séances A, B et C, les jours que tu veux (de préférence pas deux jours de suite).")+" Objectif 8 semaines : 3 séances chaque semaine, sans rien ajouter. Tes courses restent notées à part avec + Course.", start:S?.fbStart || "2026-11-23", deloadEvery:7, rules:FB_RULES,
   sessions:FB_SES, plan:[{dow:0,k:"FA"},{dow:2,k:"FB"},{dow:4,k:"FC"}], extra:["FD","FW"], bonus:["FD","FW"]}; }
 // programme proposé : Full Body 3 séances (+ programmes perso). Les anciens (Big Seven, Attilius, 30 WOD, bandes) restent lisibles dans l'historique.
 const programs = () => [fbProgram(), ...((S && Array.isArray(S.programs)) ? S.programs.filter(p=>p && !["b7","att","w30","b7b","b7n","fb3"].includes(p.id)) : [])];
@@ -2973,6 +2974,13 @@ const TGT = m => { const a = m && S?.weekAdj?.[m]; if(a) return {r:Number(a.r)||
 // nom de la case « force » selon le programme : WOD, Renfo, ou Force si les deux sont prévus
 const forceLbl = () => { const ks=B7_PLAN.map(p=>B7[p.k]?.kind); return ks.includes("wod") ? (ks.includes("renfo")?"Force":"WOD") : "Renfo"; };
 const slotHit = (x,p,d) => { const P=B7[p.k]; return x.b7===p.k || (P.kind==="renfo" && x.b7==="T"+p.k) || (P.kind==="wod" && x.b7==="W" && (!d || x.date===d)); };
+// Jours libres : les séances du programme n'ont plus de jour imposé, tu choisis quand tu les fais (S.freeDays, actif par défaut)
+const FREE = () => S?.freeDays !== false;
+function weekFill(mon){ // séances prévues de la semaine → séance notée qui la remplit (n'importe quel jour de la semaine)
+  const wk=b7Sessions().filter(x=>x.date>=mon && x.date<=addDays(mon,6)), used=new Set();
+  return B7_PLAN.filter(p=>!isSkipped(mon,p.k)).map(p=>{ const x=wk.find(s=>!used.has(s.id) && (slotHit(s,p) || s.replaces?.k===p.k)); if(x) used.add(x.id); return {p, x}; });
+}
+const nextFree = mon => (weekFill(mon).find(z=>!z.x)||{}).p?.k || null;
 function applyProgram(){
   const P=activeProgram(), all={};
   Object.assign(all, LEGACY_SES()); programs().forEach(pr=>Object.assign(all, pr.sessions||{}));   // toutes les séances connues (les anciennes restent lisibles)
@@ -3026,7 +3034,7 @@ function b7Suggest(e, last){
 }
 const setsTxt = (e,sets) => sets.filter(z=>z.r!=null||z.c!=null).map(z=> e.time ? `${z.r??"–"} s` : e.bw ? `${z.r??"–"}` : `${z.c!=null?fmtNum(z.c,1)+" kg × ":""}${z.r??"–"}`).join(" · ");
 const fmtRest = s => s>=60 ? `${Math.floor(s/60)} min${s%60?" "+String(s%60).padStart(2,"0"):""}` : `${s} s`;
-function b7DefaultKind(date){ if(date<B7_START) return "X"; const dow=(parseIso(date).getDay()+6)%7, p=B7_PLAN.find(x=>x.dow===dow); return p ? p.k : (B7_PLAN[0]?.k || "R"); }
+function b7DefaultKind(date){ if(date<B7_START) return "X"; if(FREE()) return nextFree(mondayOf(date)) || activeProgram().bonus?.[0] || "R"; const dow=(parseIso(date).getDay()+6)%7, p=B7_PLAN.find(x=>x.dow===dow); return p ? p.k : (B7_PLAN[0]?.k || "R"); }
 
 function renderB7(){
   if($("#tab-b7").hidden) return;
@@ -3037,6 +3045,12 @@ function renderB7(){
   const wk=b7Sessions().filter(x=>x.date>=mon && x.date<=addDays(mon,6));
   $("#b7Week").style.setProperty("--cols", Math.min(4,Math.max(1,B7_PLAN.length)));
   if(!B7_PLAN.length) $("#b7Week").innerHTML = `<p class="empty" style="margin:0">Aucun jour prévu dans ce programme. Ajoute des séances à ta semaine type avec « Mes programmes ».</p>`;
+  else if(FREE()){ const F=weekFill(mon), nx=F.find(z=>!z.x)?.p.k, dd=t>=mon&&t<=addDays(mon,6)?t:mon;
+    $("#b7Week").innerHTML = B7_PLAN.map(p=>{ const P=B7[p.k];
+      if(isSkipped(mon,p.k)) return `<button type="button" class="b7-day ${P.kind} skipped" data-k="${p.k}" data-d="${dd}"><span class="d">Reportée</span><span class="t">${P.short}</span><span class="s">↪ semaine pro</span></button>`;
+      const x=F.find(z=>z.p===p)?.x, sw=x && x.replaces?.k===p.k;
+      return `<button type="button" class="b7-day ${P.kind}${x&&!sw?" done":""}${sw?" swapped":""}${!x&&p.k===nx?" today":""}" data-k="${p.k}" data-d="${x?x.date:dd}"${x?` data-id="${x.id}"`:""}><span class="d">${x?`${DOW[parseIso(x.date).getDay()]} ${parseIso(x.date).getDate()}`:p.k===nx?"À suivre":"À faire"}</span><span class="t">${P.short}</span><span class="s">${x?(sw?`↔ ${esc(x.title||"remplacée")}`:x.run?.km?fmtNum(x.run.km,1)+" km":"fait"):pauseOn(dd)?"⏸ en pause":"quand tu veux"}</span></button>`;
+    }).join("") + carriedIn(mon).map(c=>{ const P=B7[c.k]; return `<button type="button" class="b7-day ${P.kind} carried" data-k="${c.k}" data-d="${dd}"><span class="d">↪ Reportée</span><span class="t">${P.short}</span><span class="s">à caser cette semaine</span></button>`; }).join(""); }
   else { const used=new Set(), pre={};
     // 1) chaque jour prévu prend d'abord la séance notée CE jour-là ; 2) les séances reportées prennent les autres ; 3) puis le reste
     B7_PLAN.forEach(p=>{ const d=addDays(mon,p.dow); if(isSkipped(mon,p.k)) return; const x=wk.find(x=>!used.has(x.id) && x.date===d && (slotHit(x,p,d) || x.replaces?.k===p.k)); if(x){ used.add(x.id); pre[p.k+d]=x; } });
@@ -3056,7 +3070,7 @@ function renderB7(){
   $("#b7Week").style.setProperty("--cols", Math.min(4,Math.max(1,B7_PLAN.length+carriedIn(mon).length+(BON.length&&t>=B7_START?1:0))));
   $$("#b7Week .b7-day.bonus").forEach(b=>b.onclick=()=>{ b7Open(b.dataset.d, b.dataset.k, false, b.dataset.id); $("#b7Log").scrollIntoView?.({behavior:"smooth",block:"start"}); });
   $$("#b7Week .b7-day.carried").forEach(b=>b.onclick=()=>{ b7Open(b.dataset.d, b.dataset.k, false, b.dataset.id); $("#b7Log").scrollIntoView?.({behavior:"smooth",block:"start"}); });
-  $$("#b7Week .b7-day:not(.carried):not(.bonus)").forEach(b=>b.onclick=()=>{ b7Open(b.dataset.d, b.dataset.k, false, (b7DaySessions(b.dataset.d).find(x=>x.b7===b.dataset.k)||{}).id); $("#b7Log").scrollIntoView?.({behavior:"smooth",block:"start"}); });
+  $$("#b7Week .b7-day:not(.carried):not(.bonus)").forEach(b=>b.onclick=()=>{ b7Open(b.dataset.d, b.dataset.k, false, b.dataset.id || (FREE()?undefined:(b7DaySessions(b.dataset.d).find(x=>x.b7===b.dataset.k)||{}).id)); $("#b7Log").scrollIntoView?.({behavior:"smooth",block:"start"}); });
   const nR=wk.filter(isForce).length, nC=wk.filter(x=>kindOf(x)==="run").length, km=wk.reduce((a,x)=>a+(x.run?.km||0),0);
   const nRep=wk.filter(x=>x.replaces?.k).length;
   const nX=wk.filter(x=>B7[x.b7]?.kind==="other").length, nW=wk.filter(x=>kindOf(x)==="wod").length;
@@ -3329,7 +3343,10 @@ function renderToday(){
   if(!current || !$("#todayCard")) return;
   const d=current.date, t=todayIso(), isToday=d===t, g=G(), v=liveVals();
   const dayLbl = `${["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"][parseIso(d).getDay()]} ${fmtShort(d)}`;
-  const dow=(parseIso(d).getDay()+6)%7, plan=B7_PLAN.find(x=>x.dow===dow), list=(d===current.date?current:days[d])?.sessions?.filter(x=>x.b7)||[];
+  const dow=(parseIso(d).getDay()+6)%7, list=(d===current.date?current:days[d])?.sessions?.filter(x=>x.b7)||[];
+  let plan=B7_PLAN.find(x=>x.dow===dow), freeLeft=0;
+  if(FREE()){ const F=weekFill(mondayOf(d)); freeLeft=F.filter(z=>!z.x).length+carriedIn(mondayOf(d)).length;
+    plan = B7_PLAN.find(p=>list.some(x=>slotHit({...x,date:d},p,d) || x.replaces?.k===p.k)) || (d>=t && freeLeft ? B7_PLAN.find(p=>p.k===nextFree(mondayOf(d))) : null) || null; }
   const wn=b7WeekNo(d), when = isToday ? "Aujourd'hui" : d<t ? "Ce jour-là" : "Prévu";
   let cls="", wm="", kick="", title="", sub="", btn="", k=null, done=null;
   if(d<B7_START){ cls="recup"; wm="J−"+diffDays(B7_START,d); kick=`${when} · ${dayLbl}`; title="C'est bientôt"; sub=`${esc(activeProgram().name)} démarre le ${["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"][parseIso(B7_START).getDay()]} ${fmtShort(B7_START).replace(/\.$/,"")}${B7_PLAN[0]?` avec ${esc(B7[B7_PLAN[0].k].short)}`:""}.`; btn=`<button type="button" class="go ghost" id="todayGo">Voir le programme →</button>`; }
@@ -3342,9 +3359,10 @@ function renderToday(){
   else if(plan){ const P=B7[plan.k]; k=plan.k; done=list.find(x=>slotHit({...x,date:d},plan,d) || x.replaces?.k===plan.k); cls=P.kind==="run"?"run":"";
     wm=P.short; kick=`${when} · ${dayLbl}${wn>=1?` · S${wn}`:""}`; title=P.short;
     sub = done && done.replaces?.k===plan.k ? `Remplacée par ${esc(done.title)} · pas comptée comme ${esc(B7[plan.k].short)}.` : done ? (done.run?.km ? `${fmtNum(done.run.km,1)} km${done.run.dur?` en ${esc(done.run.dur)}`:""} · bien joué.` : "Séance notée · bien joué.") : P.kind==="run" ? esc(runPlanFor(plan.k, d) || `${P.label} · course du jour.`) : P.kind==="wod" ? (n=>n?`WOD ${pad2(n)} · ${esc(w30ById(n).name)} · 4 rounds · ~45 min.`:"Fin du programme cette semaine : repos ou WOD au choix.")(w30For(plan.k,d)) : `${esc(P.label)} · ${(P.ex||[]).length} exercices · ~50 min.`;
-    btn = `<button type="button" class="go${done?" ghost":""}" id="todayGo">${done?"Voir la séance":"Commencer →"}</button>`; }
+    if(FREE() && !done){ kick=`${when} · ${dayLbl} · à suivre`; sub += ` Tu choisis le jour : ${freeLeft} séance${freeLeft>1?"s":""} à caser cette semaine.`; }
+    btn = `<button type="button" class="go${done?" ghost":""}" id="todayGo">${done?"Voir la séance":FREE()?"Je la fais aujourd'hui →":"Commencer →"}</button>`; }
   else { cls="recup"; wm="Repos"; k="R"; kick=`${when} · ${dayLbl}${wn>=1?` · S${wn}`:""}`; title="Récup";
-    sub = list.length ? list.map(x=>esc(x.title)).join(" · ") : "Pas de séance prévue. Une sortie facile si tu en as envie.";
+    sub = list.length ? list.map(x=>esc(x.title)).join(" · ") : FREE() && B7_PLAN.length && !freeLeft ? "Séances de la semaine faites 🏆 Repos, ou la séance bonus si tu as la forme." : "Pas de séance prévue. Une sortie facile si tu en as envie.";
     btn=`<button type="button" class="go ghost" id="todayGo">+ Ajouter une séance</button>`; }
   $("#todayPlan").className = `hero ${cls}${done?" done":""}`;
   $("#todayPlan").innerHTML = `<span class="wm" aria-hidden="true">${esc(wm)}</span>${done?(done.replaces?.k&&done.replaces.k===k?`<span class="badge-done" style="color:var(--sleep);border-color:rgba(160,126,255,.45);background:rgba(160,126,255,.14)">↔ Remplacée</span>`:`<span class="badge-done">✓ Fait</span>`):""}<div class="kick"><i></i>${kick}</div><h2>${esc(title)}</h2><p class="sub">${sub}</p>${btn}`;
@@ -3592,19 +3610,19 @@ function renderRemind(){
   const g=G(), R=S.reminders||{};
   $("#goalWater").value=g.water; $("#goalSteps").value=g.steps; $("#goalStepsMax").value=g.stepsMax; $("#goalSleep").value=g.sleep;
   $("#remWeigh").checked = R.weigh!==false; $("#remWater").checked = R.water!==false;
-  $("#weighDay").value = String(weighDow());
+  $("#weighDay").value = String(weighDow()); $("#freeDays").checked = FREE();
 }
 async function saveRemind(){
   const st=num($("#goalSteps").value)||10000;
   S.goals={water:num($("#goalWater").value)||2.5, steps:st, stepsMax:Math.max(st, num($("#goalStepsMax").value)||st), sleep:num($("#goalSleep").value)||8, v2:true};
   S.reminders={weigh:$("#remWeigh").checked, water:$("#remWater").checked};
-  S.weighDay=Number($("#weighDay").value);
-  renderToday(); paintWeighHint();
+  S.weighDay=Number($("#weighDay").value); S.freeDays=$("#freeDays").checked;
+  renderToday(); paintWeighHint(); if(typeof renderB7Week==="function") renderB7Week();
   try{ await saveSettings(); $("#remMsg").textContent="Enregistré ✓"; $("#remMsg").className="save-msg ok"; }catch(e){ $("#remMsg").textContent="Enregistré sur l'appareil."; }
   setTimeout(()=>$("#remMsg").textContent="",2000);
 }
 ["#goalWater","#goalSteps","#goalStepsMax","#goalSleep"].forEach(id=>$(id).addEventListener("change",saveRemind));
-["#remWeigh","#remWater","#weighDay"].forEach(id=>$(id).addEventListener("change",saveRemind));
+["#remWeigh","#remWater","#weighDay","#freeDays"].forEach(id=>$(id).addEventListener("change",saveRemind));
 
 /* ---------- notifications push ---------- */
 const NOTIF_LBL = {
@@ -4267,8 +4285,8 @@ $("#b7Share").onclick=async()=>{
 function weekSlots(date){ // séances prévues de la semaine de « date » : [{k, date, label, doneBy}]
   const mon=mondayOf(date), wk=b7Sessions().filter(x=>x.date>=mon && x.date<=addDays(mon,6));
   return B7_PLAN.filter(p=>!isSkipped(mon,p.k)).map(p=>{ const d=addDays(mon,p.dow), P=B7[p.k];
-    const doneBy = wk.find(x=>slotHit(x,p,d)) || wk.find(x=>x.replaces?.k===p.k);
-    return {k:p.k, date:d, label:`${P.short} (${DOW[parseIso(d).getDay()]} ${parseIso(d).getDate()})`, doneBy}; });
+    const doneBy = wk.find(x=>slotHit(x,p,FREE()?undefined:d)) || wk.find(x=>x.replaces?.k===p.k);
+    return {k:p.k, date:d, label:FREE()?P.short:`${P.short} (${DOW[parseIso(d).getDay()]} ${parseIso(d).getDate()})`, doneBy}; });
 }
 function paintB7Rep(date, prev){
   const inPlan = B7_PLAN.some(p=>p.k===b7Kind), wrap=$("#b7RepWrap"), swap=$("#b7Swap");

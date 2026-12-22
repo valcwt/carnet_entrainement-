@@ -27,6 +27,22 @@ const B7_BODY = { ...B7_BANDS, id: "b7n", plan: [{ dow: 0, k: "BNA" }, { dow: 2,
 const FB3 = { id: "fb3", start: "2026-11-23", plan: [{ dow: 0, k: "FA" }, { dow: 2, k: "FB" }, { dow: 4, k: "FC" }],
   sessions: { FA: { short: "Full Body A", kind: "renfo" }, FB: { short: "Full Body B", kind: "renfo" }, FC: { short: "Full Body C", kind: "renfo" } } };
 // séance prévue aujourd'hui : { label, kind, keys } ou null. dowJs : 0 = dimanche ; dans les programmes, 0 = lundi.
+// Jours libres : combien de séances du programme restent à caser cette semaine
+export function freeLeft(settings, date, dowJs, week) {
+  const list = Array.isArray(settings?.programs) ? settings.programs : [];
+  const act = settings?.activeProgram || "fb3";
+  const prog = list.find((p) => p && p.id === act && !["b7", "att", "w30", "b7b", "b7n", "fb3"].includes(p.id)) || { ...FB3, start: settings?.fbStart || FB3.start };
+  if (prog.start && date < prog.start) return null;
+  const dow = (dowJs + 6) % 7;
+  const mon = new Date(Date.parse(date + "T12:00:00Z") - dow * 864e5).toISOString().slice(0, 10);
+  const mv = Array.isArray(settings?.moved) ? settings.moved : [];
+  const keys = (prog.plan || []).map((x) => x.k).filter((k) => prog.sessions?.[k] && !mv.some((x) => x && x.from === mon && x.k === k));
+  const ses = (Array.isArray(week) ? week : []).filter((d) => d && d.date >= mon && d.date <= date).flatMap((d) => (d.sessions || []).map((x) => ({ ...x, date: d.date })));
+  const used = new Set(); let left = 0;
+  for (const k of keys) { const x = ses.find((s) => !used.has(s.id) && (s.b7 === k || s.b7 === "T" + k || s.replaces?.k === k)); if (x) used.add(x.id); else left++; }
+  const today = ses.some((s) => s.date === date && (keys.includes(s.b7) || keys.includes(s.replaces?.k)));
+  return { left, daysLeft: 7 - dow, today };
+}
 export function plannedToday(settings, date, dowJs) {
   const list = Array.isArray(settings?.programs) ? settings.programs : [];
   const act = settings?.activeProgram || "fb3";
@@ -82,7 +98,7 @@ const fmt = (n, d = 0) => Number(n).toLocaleString("fr-FR", { minimumFractionDig
 
 // Rappels dus maintenant (fonction pure, testée à part)
 export const isPaused = (pauses, date) => (Array.isArray(pauses) ? pauses : []).some((p) => p && p.from <= date && (!p.to || date <= p.to));
-export function dueReminders({ prefs, sent, now, day, goals, pauses, settings }) {
+export function dueReminders({ prefs, sent, now, day, goals, pauses, settings, week }) {
   const out = [];
   const water = Number(goals?.water) || 2.5;
   for (const [id, p] of Object.entries(prefs)) {
@@ -94,6 +110,11 @@ export function dueReminders({ prefs, sent, now, day, goals, pauses, settings })
     const wd = Number.isInteger(Number(settings?.weighDay)) && Number(settings.weighDay) >= 0 && Number(settings.weighDay) <= 6 ? Number(settings.weighDay) : 1; // une pesée par semaine
     if (id === "weigh" && now.dow === wd && day?.weight == null && !settings?.scaleOff && !day?.noScale) msg = { title: "⚖️ Pesée de la semaine", body: "C'est le jour : au réveil, à jeun, après les toilettes. 10 secondes, et on voit le chemin parcouru.", tag: "weigh" };
     if (id === "water") { const w = Number(day?.water) || 0; if (w < water * 0.6) msg = { title: "💧 Pense à boire", body: `${fmt(w, 1)} L pour l'instant : encore ${fmt(water - w, 1)} L pour ton objectif.`, tag: "water" }; }
+    if (id === "session" && settings?.freeDays !== false) { // jours libres : rappel seulement quand il faut s'y mettre aujourd'hui pour finir la semaine
+      const fl = isPaused(pauses, now.date) ? null : freeLeft(settings || {}, now.date, now.dow, week);
+      if (fl && fl.left > 0 && !fl.today && fl.left >= fl.daysLeft) msg = { title: `💪 ${fl.left} séance${fl.left > 1 ? "s" : ""} à caser cette semaine`, body: fl.daysLeft === 1 ? "Dernier jour de la semaine : c'est maintenant ou jamais, tu vas la valider." : `Il reste ${fl.daysLeft} jours : aujourd'hui, c'est le bon moment.`, tag: "session" };
+      out.push({ id, key, msg }); continue;
+    }
     const pl = id === "session" ? plannedToday(settings || {}, now.date, now.dow) : null;
     if (id === "session" && pl && !isPaused(pauses, now.date)) { // programme en pause : pas de rappel de séance
       const done = (day?.sessions || []).some((s) => pl.keys.includes(s.b7) || pl.keys.includes(s.replaces?.k) || (pl.kind === "wod" && s.b7 === "W")); // une activité de remplacement compte
@@ -125,8 +146,9 @@ export default async function handler(req, res) {
 
     if (req.method === "GET" && url.searchParams.get("run")) {
       const now = localNow(st.tz);
-      const [dayRows, setRows] = await Promise.all([sb(`days?date=eq.${now.date}&select=data`), sb("settings?id=eq.main&select=data")]);
-      const due = dueReminders({ prefs: st.prefs, sent: st.sent, now, day: dayRows[0]?.data, goals: setRows[0]?.data?.goals, pauses: setRows[0]?.data?.pauses, settings: setRows[0]?.data });
+      const mon = new Date(Date.parse(now.date + "T12:00:00Z") - ((now.dow + 6) % 7) * 864e5).toISOString().slice(0, 10);
+      const [dayRows, setRows, weekRows] = await Promise.all([sb(`days?date=eq.${now.date}&select=data`), sb("settings?id=eq.main&select=data"), sb(`days?date=gte.${mon}&date=lte.${now.date}&select=data`)]);
+      const due = dueReminders({ prefs: st.prefs, sent: st.sent, now, day: dayRows[0]?.data, goals: setRows[0]?.data?.goals, pauses: setRows[0]?.data?.pauses, settings: setRows[0]?.data, week: weekRows.map((r) => r.data) });
       let sent = 0;
       for (const d of due) { if (d.msg && st.subs.length) sent += (await sendAll(st, d.msg)).ok; st.sent[d.key] = 1; }
       // on ne garde que l'historique des 7 derniers jours
