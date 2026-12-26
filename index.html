@@ -2739,7 +2739,12 @@ $("#xferApply").onclick=async()=>{
   if(fill && typeof pullRemote==="function"){ try{ $("#xferMsg").textContent="Lecture des journées existantes…"; await pullRemote(false); }catch(e){ $("#xferMsg").textContent="Impossible de lire tes journées actuelles : vérifie ta connexion et réessaie."; return; } }
   let list=Object.values(o.days).filter(d=>d&&/^\d{4}-\d{2}-\d{2}$/.test(d.date)).map(d=>normalize(d));
   let existing=0;
-  if(fill){ list = list.map(d=>{ if(days[d.date]) existing++; return normalize(fillMerge(days[d.date]?clone(days[d.date]):null, d)); }); }
+  let recSkip=0, recAdd=0;
+  if(fill){ // séance reconstituée (recon) : ignorée si la semaine contient déjà cette séance (A, B ou C), quel que soit le jour
+    const have=(date,k)=>{ const mon=mondayOf(date); return b7Sessions().some(x=>x.date>=mon && x.date<=addDays(mon,6) && (x.b7===k || x.replaces?.k===k)); };
+    list.forEach(d=>{ if(d.sessions) d.sessions=d.sessions.filter(x=>{ if(!x.recon) return true; if(have(d.date,x.b7)){ recSkip++; return false; } recAdd++; return true; }); });
+    list = list.filter(d=>days[d.date] || Object.keys(d).some(k=>!["date","sessions","updatedAt"].includes(k) && !isEmptyVal(d[k])) || (d.sessions||[]).length);
+    list = list.map(d=>{ if(days[d.date]) existing++; return normalize(fillMerge(days[d.date]?clone(days[d.date]):null, d)); }); }
   const msg = fill
     ? `Compléter ${list.length} journées (${existing} existent déjà dans le carnet : leurs cases remplies ne seront pas modifiées, seules les cases vides seront complétées) ?`
     : `Importer ${list.length} journées${o.settings?" et tes réglages (programme, plans)":""} ? Les journées aux mêmes dates seront remplacées.`;
@@ -2749,7 +2754,7 @@ $("#xferApply").onclick=async()=>{
     if(o.settings){ S=normalizeSettings(o.settings); await saveSettings(); }
     if(store.bulk) { $("#xferMsg").textContent="Import…"; await store.bulk(list); }
     else { let n=0; for(const d of list){ await store.save(d); n++; if(n%10===0) $("#xferMsg").textContent=`${n} / ${list.length}…`; } }
-    $("#xferMsg").textContent = fill ? `${list.length} journées complétées (${existing} déjà présentes, rien d'écrasé).` : `${list.length} journées importées.`;
+    $("#xferMsg").textContent = fill ? `${list.length} journées complétées (${existing} déjà présentes, rien d'écrasé)${recAdd||recSkip?` · ${recAdd} séance${recAdd>1?"s":""} reconstituée${recAdd>1?"s":""} ajoutée${recAdd>1?"s":""}${recSkip?`, ${recSkip} déjà dans l'app (ignorée${recSkip>1?"s":""})`:""}`:""}.` : `${list.length} journées importées.`;
   }catch(e){ $("#xferMsg").textContent="Import interrompu. Relance-le pour terminer."; }
   btn.disabled=false; applySettings(); renderAll(true);
 };
