@@ -2973,12 +2973,12 @@ const CALI_SES = {
     FBX("pike_pu","Pompes piquées (pike push-up)",3,6,10,90,{bw:true,tip:"Fesses en l'air, en V inversé : la tête descend entre les mains. Prépare les épaules au handstand."}),
     FBX("step_up","Montées sur marche (gilet, par jambe)",3,10,12,60,{tip:"Gilet de 10 kg, sur une marche d'escalier. Pousse avec la jambe du haut."}),
     FBX("side_plank","Gainage latéral (par côté)",3,20,40,45,{time:true})]},
-  CC:{label:"Séance C · circuit (façon street workout)", short:"Cali C", kind:"renfo", note:"5 tours sans pause dans un tour, 1 min 30 de repos entre les tours (≈ 30 min). Note ton temps total dans les notes.", ex:[
-    FBX("cc_pull","Tractions (ou négatives)",5,3,5,10,{bw:true,tip:"Négatives si tu n'as pas encore de tractions complètes."}),
-    FBX("cc_push","Pompes",5,10,10,10,{bw:true,tip:"Sur les genoux ou mains surélevées si tu ne tiens plus la forme."}),
-    FBX("cc_squat","Squat (gilet)",5,15,15,10,{tip:"Gilet de 10 kg. Descends sous les genoux."}),
-    FBX("kb_swing","Swing kettlebell 20 kg",5,15,15,10,{tip:"Poussée des hanches, pas des bras. Dos droit."}),
-    FBX("mountain","Mountain climbers",5,30,30,90,{bw:true})]},
+  CC:{label:"Séance C · circuit (5 tours)", short:"Cali C", kind:"renfo", note:"Échauffement, puis 5 exercices enchaînés. 5 tours, 2 min de repos entre les tours. Note ce que tu as vraiment fait à chaque tour, et ton temps total dans les notes.", ex:[
+    FBX("cc_pull","Tractions",5,12,12,10,{bw:true,tip:"Objectif 12. Quand tu n'y arrives plus : termine en négatives (descente 5 s).",alts:[{id:"cc_pull_neg",name:"Tractions négatives (descente 5 s)",lo:3,hi:12,bw:true}]}),
+    FBX("cc_dips","Dips",5,12,12,10,{bw:true}),
+    FBX("cc_pistol","Pistol squat (par jambe)",5,10,10,10,{bw:true,tip:"Pistol trop dur : squat classique, ou pistol assisté en te tenant à la barre.",alts:[{id:"cc_squat",name:"Squat",lo:10,hi:20,bw:true},{id:"cc_pistol_ass",name:"Pistol squat assisté (par jambe)",lo:5,hi:10,bw:true}]}),
+    FBX("cc_push","Pompes",5,20,20,10,{bw:true}),
+    FBX("cc_knee","Montées de genoux (au sol)",5,12,12,120,{bw:true,tip:"Au sol, allongé sur le dos. Plus tard : suspendu à la barre.",alts:[{id:"cc_knee_bar",name:"Montées de genoux à la barre",lo:8,hi:12,bw:true}]})]},
 };
 const CALI_RULES = ["Débutant : la <b>forme d'abord</b>. Une rep propre vaut mieux que trois bâclées.",
   "Progression : haut de la fourchette sur toutes les séries → <b>variante plus dure</b> (ou + gilet) la séance suivante.",
