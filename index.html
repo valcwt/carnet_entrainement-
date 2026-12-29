@@ -2958,7 +2958,7 @@ const FB_RULES = ["Progression : haut de la fourchette sur toutes les séries �
 function fbProgram(){ return {id:"fb3", builtin:true, name:"Full Body · 3 séances", tag:"Musculation · 8 semaines", desc:(S?.freeDays===false?"Lundi A, mercredi B, vendredi C.":"Séances A, B et C, les jours que tu veux (de préférence pas deux jours de suite).")+" Objectif 8 semaines : 3 séances chaque semaine, sans rien ajouter. Tes courses restent notées à part avec + Course.", start:S?.fbStart || "2026-11-23", deloadEvery:7, rules:FB_RULES,
   sessions:FB_SES, plan:[{dow:0,k:"FA"},{dow:2,k:"FB"},{dow:4,k:"FC"}], extra:["FD","FW"], bonus:["FD","FW"]}; }
 /* ---------- Calisthénie débutant · 3 séances (poids du corps + gilet 10 kg + KB 20 kg) ---------- */
-const CALI_SES = {
+const CALI_OLD = {
   CA:{label:"Séance A · tirage & jambes", short:"Cali A", kind:"renfo", note:"5 min d'échauffement poignets/épaules, puis la figure (handstand) à froid jamais. Charge = lest (gilet), 0 au poids du corps.", ex:[
     FBX("handstand_mur","Figure · handstand dos au mur",3,15,30,90,{time:true,tip:"Débutant : mains à 20–30 cm du mur, bras tendus, ventre serré. Tiens 15 s, puis vise 30 s. Plus tard : ventre face au mur."}),
     FBX("pullup_neg","Tractions négatives (descente 5 s)",4,3,6,120,{bw:true,tip:"Monte en sautant ou avec une marche, puis descends le plus lentement possible (5 s). Quand tu fais 3 vraies tractions propres, passe à la variante Tractions.",alts:[{id:"pullup",name:"Tractions",lo:3,hi:8,tip:"Charge = lest (gilet) au-delà de 10 reps."}]}),
@@ -2972,32 +2972,33 @@ const CALI_SES = {
     FBX("pushup","Pompes",4,8,15,90,{bw:true,tip:"Corps gainé, poitrine jusqu'au sol. Au-delà de 15 : pieds surélevés.",alts:[{id:"pushup_incl",name:"Pompes mains surélevées (plus facile)",lo:8,hi:15,bw:true},{id:"pushup_decline",name:"Pompes pieds surélevés",lo:8,hi:15,bw:true},{id:"pushup_deficit",name:"Pompes déficit (mains sur haltères)",lo:8,hi:12,bw:true}]}),
     FBX("pike_pu","Pompes piquées (pike push-up)",3,6,10,90,{bw:true,tip:"Fesses en l'air, en V inversé : la tête descend entre les mains. Prépare les épaules au handstand."}),
     FBX("step_up","Montées sur marche (gilet, par jambe)",3,10,12,60,{tip:"Gilet de 10 kg, sur une marche d'escalier. Pousse avec la jambe du haut."}),
-    FBX("side_plank","Gainage latéral (par côté)",3,20,40,45,{time:true})]},
-  CC:{label:"Séance C · circuit (5 tours)", short:"Cali C", kind:"renfo", note:"Échauffement, puis 5 exercices enchaînés. 5 tours, 2 min de repos entre les tours. Note ce que tu as vraiment fait à chaque tour, et ton temps total dans les notes.", ex:[
+    FBX("side_plank","Gainage latéral (par côté)",3,20,40,45,{time:true})]}
+}; // ancienne version A/B (lisible dans l'historique)
+const CALI_SES = {
+  CC:{label:"Circuit street workout · 5 tours", short:"Circuit", kind:"renfo", note:"Échauffement, puis 5 exercices enchaînés. 5 tours, 2 min de repos entre les tours. Note ce que tu as vraiment fait à chaque tour, et ton temps total dans les notes.", ex:[
     FBX("cc_pull","Tractions",5,12,12,10,{bw:true,tip:"Objectif 12. Quand tu n'y arrives plus : termine en négatives (descente 5 s).",alts:[{id:"cc_pull_neg",name:"Tractions négatives (descente 5 s)",lo:3,hi:12,bw:true}]}),
     FBX("cc_dips","Dips",5,12,12,10,{bw:true}),
     FBX("cc_pistol","Pistol squat (par jambe)",5,10,10,10,{bw:true,tip:"Pistol trop dur : squat classique, ou pistol assisté en te tenant à la barre.",alts:[{id:"cc_squat",name:"Squat",lo:10,hi:20,bw:true},{id:"cc_pistol_ass",name:"Pistol squat assisté (par jambe)",lo:5,hi:10,bw:true}]}),
     FBX("cc_push","Pompes",5,20,20,10,{bw:true}),
     FBX("cc_knee","Montées de genoux (au sol)",5,12,12,120,{bw:true,tip:"Au sol, allongé sur le dos. Plus tard : suspendu à la barre.",alts:[{id:"cc_knee_bar",name:"Montées de genoux à la barre",lo:8,hi:12,bw:true}]})]},
 };
-const CALI_RULES = ["Débutant : la <b>forme d'abord</b>. Une rep propre vaut mieux que trois bâclées.",
-  "Progression : haut de la fourchette sur toutes les séries → <b>variante plus dure</b> (ou + gilet) la séance suivante.",
-  "Tractions : <b>négatives</b> tant que tu ne fais pas 3 tractions propres. Objectif du bloc : tes premières tractions complètes.",
-  "Figures (handstand, L-sit) : <b>en début de séance</b>, après 5 min d'échauffement poignets et épaules.",
-  "Repos : <b>2 min</b> tractions et dips, <b>60–90 s</b> le reste, <b>1 min 30</b> entre les tours du circuit.",
-  "Gilet 10 kg : pour les <b>jambes</b> d'abord. Tractions et dips lestés seulement au-delà de 12 reps propres. Jamais pour courir.",
-  "Garde 1–2 reps en réserve, pas d'échec (sauf le dernier tour du circuit).",
-  "Douleur au poignet ou au coude : tu arrêtes la figure ce jour-là, pas la séance.",
-  "Semaine allégée (<b>moitié des séries</b>) toutes les 6 semaines.",
-  "Objectif 8 semaines : <b>3 séances chaque semaine</b>, sans rien changer.",
-  "Tu choisis tes jours : A → B → C, avec <b>au moins 1 jour de repos</b> entre deux séances quand c'est possible.",
+const CALI_RULES = ["Échauffement de 5 min avant chaque circuit : poignets, épaules, quelques pompes et squats faciles.",
+  "5 tours, <b>2 min de repos</b> entre les tours. Note ce que tu fais vraiment à chaque tour.",
+  "Les chiffres (12, 12, 10, 20, 12) sont <b>l'objectif</b>. Débutant : fais ce que tu peux proprement, puis passe à la variante plus facile pour finir le tour.",
+  "Progression : quand tu boucles les 5 tours avec les bons chiffres, tu passes à la variante plus dure ou au gilet.",
+  "La forme d'abord : une rep propre vaut mieux que trois bâclées.",
+  "Douleur au poignet, au coude ou au genou : tu passes à la variante plus facile ce jour-là.",
+  "Gilet 10 kg : jamais pour courir.",
+  "Semaine allégée (<b>3 tours au lieu de 5</b>) toutes les 6 semaines.",
+  "Objectif 8 semaines : <b>3 circuits chaque semaine</b>, sans rien changer.",
+  "Tu choisis tes jours, avec <b>au moins 1 jour de repos</b> entre deux circuits quand c'est possible.",
   "4e séance <b>facultative</b> : Bonus WOD. Elle ne compte pas dans l'objectif."];
-function caliProgram(){ return {id:"cali", builtin:true, name:"Calisthénie · 3 séances", tag:"Poids du corps · débutant · 8 semaines", desc:"Séances A (tirage, jambes), B (poussée) et C (circuit), les jours que tu veux. Matériel : barre de dips, escalier, gilet 10 kg, kettlebell 20 kg. Objectif 8 semaines : 3 séances chaque semaine, sans rien changer.", start:S?.caliStart || "2026-12-28", deloadEvery:7, rules:CALI_RULES,
-  sessions:CALI_SES, plan:[{dow:0,k:"CA"},{dow:2,k:"CB"},{dow:4,k:"CC"}], extra:["FW"], bonus:["FW"]}; }
+function caliProgram(){ return {id:"cali", builtin:true, name:"Calisthénie · 3 séances", tag:"Poids du corps · circuit · 8 semaines", desc:"3 fois par semaine le même circuit (tractions, dips, pistol squat, pompes, montées de genoux), les jours que tu veux. 5 tours, 2 min de repos entre les tours. Tes courses restent notées à part avec + Course.", start:S?.caliStart || "2026-12-28", deloadEvery:7, rules:CALI_RULES,
+  sessions:CALI_SES, plan:[{dow:0,k:"CC"},{dow:2,k:"CC"},{dow:4,k:"CC"}], extra:["FW"], bonus:["FW"]}; }
 // programme proposé : Full Body 3 séances (+ programmes perso). Les anciens (Big Seven, Attilius, 30 WOD, bandes) restent lisibles dans l'historique.
 const programs = () => [caliProgram(), fbProgram(), ...((S && Array.isArray(S.programs)) ? S.programs.filter(p=>p && !["b7","att","w30","b7b","b7n","fb3","cali"].includes(p.id)) : [])];
 const activeProgram = () => programs().find(p=>p.id===(S?.activeProgram||"fb3")) || fbProgram();
-const LEGACY_SES = () => { const o={...w30Program().sessions, ...b7BandsProgram().sessions, ...b7BodyProgram().sessions}; Object.entries(B7_BUILTIN).forEach(([k,v])=>{ if(!v.free) o[k]=v; }); (S?.programs||[]).forEach(p=>Object.assign(o, p?.sessions||{})); return o; };
+const LEGACY_SES = () => { const o={...CALI_OLD, ...w30Program().sessions, ...b7BandsProgram().sessions, ...b7BodyProgram().sessions}; Object.entries(B7_BUILTIN).forEach(([k,v])=>{ if(!v.free) o[k]=v; }); (S?.programs||[]).forEach(p=>Object.assign(o, p?.sessions||{})); return o; };
 // Une séance de remplacement compte pour ce qu'elle est vraiment (un vélo n'est pas un renfo) :
 // la séance prévue est seulement « excusée » (plus de « pas notée », pas de rappel, série non cassée).
 const kindOf = x => B7[x.b7]?.kind;
@@ -3091,11 +3092,11 @@ function renderB7(){
   const wk=b7Sessions().filter(x=>x.date>=mon && x.date<=addDays(mon,6));
   $("#b7Week").style.setProperty("--cols", Math.min(4,Math.max(1,B7_PLAN.length)));
   if(!B7_PLAN.length) $("#b7Week").innerHTML = `<p class="empty" style="margin:0">Aucun jour prévu dans ce programme. Ajoute des séances à ta semaine type avec « Mes programmes ».</p>`;
-  else if(FREE()){ const F=weekFill(mon), nx=F.find(z=>!z.x)?.p.k, dd=t>=mon&&t<=addDays(mon,6)?t:mon;
+  else if(FREE()){ const F=weekFill(mon), nxP=F.find(z=>!z.x)?.p, nx=nxP?.k, dd=t>=mon&&t<=addDays(mon,6)?t:mon;
     $("#b7Week").innerHTML = B7_PLAN.map(p=>{ const P=B7[p.k];
       if(isSkipped(mon,p.k)) return `<button type="button" class="b7-day ${P.kind} skipped" data-k="${p.k}" data-d="${dd}"><span class="d">Reportée</span><span class="t">${P.short}</span><span class="s">↪ semaine pro</span></button>`;
       const x=F.find(z=>z.p===p)?.x, sw=x && x.replaces?.k===p.k;
-      return `<button type="button" class="b7-day ${P.kind}${x&&!sw?" done":""}${sw?" swapped":""}${!x&&p.k===nx?" today":""}" data-k="${p.k}" data-d="${x?x.date:dd}"${x?` data-id="${x.id}"`:""}><span class="d">${x?`${DOW[parseIso(x.date).getDay()]} ${parseIso(x.date).getDate()}`:p.k===nx?"À suivre":"À faire"}</span><span class="t">${P.short}</span><span class="s">${x?(sw?`↔ ${esc(x.title||"remplacée")}`:x.run?.km?fmtNum(x.run.km,1)+" km":"fait"):pauseOn(dd)?"⏸ en pause":"quand tu veux"}</span></button>`;
+      return `<button type="button" class="b7-day ${P.kind}${x&&!sw?" done":""}${sw?" swapped":""}${!x&&p===nxP?" today":""}" data-k="${p.k}" data-d="${x?x.date:dd}"${x?` data-id="${x.id}"`:""}><span class="d">${x?`${DOW[parseIso(x.date).getDay()]} ${parseIso(x.date).getDate()}`:p===nxP?"À suivre":"À faire"}</span><span class="t">${P.short}</span><span class="s">${x?(sw?`↔ ${esc(x.title||"remplacée")}`:x.run?.km?fmtNum(x.run.km,1)+" km":"fait"):pauseOn(dd)?"⏸ en pause":"quand tu veux"}</span></button>`;
     }).join("") + carriedIn(mon).map(c=>{ const P=B7[c.k]; return `<button type="button" class="b7-day ${P.kind} carried" data-k="${c.k}" data-d="${dd}"><span class="d">↪ Reportée</span><span class="t">${P.short}</span><span class="s">à caser cette semaine</span></button>`; }).join(""); }
   else { const used=new Set(), pre={};
     // 1) chaque jour prévu prend d'abord la séance notée CE jour-là ; 2) les séances reportées prennent les autres ; 3) puis le reste
