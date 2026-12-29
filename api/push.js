@@ -26,12 +26,15 @@ const B7_BODY = { ...B7_BANDS, id: "b7n", plan: [{ dow: 0, k: "BNA" }, { dow: 2,
   sessions: { BNA: { short: "Big Seven A", kind: "renfo" }, Q: { short: "Fractionné", kind: "run" }, BNB: { short: "Big Seven B", kind: "renfo" }, E: { short: "Endurance", kind: "run" } } };
 const FB3 = { id: "fb3", start: "2026-11-23", plan: [{ dow: 0, k: "FA" }, { dow: 2, k: "FB" }, { dow: 4, k: "FC" }],
   sessions: { FA: { short: "Full Body A", kind: "renfo" }, FB: { short: "Full Body B", kind: "renfo" }, FC: { short: "Full Body C", kind: "renfo" } } };
+const CALI = { id: "cali", start: "2026-12-28", plan: [{ dow: 0, k: "CA" }, { dow: 2, k: "CB" }, { dow: 4, k: "CC" }],
+  sessions: { CA: { short: "Cali A", kind: "renfo" }, CB: { short: "Cali B", kind: "renfo" }, CC: { short: "Cali C", kind: "renfo" } } };
+const builtinProg = (settings) => (settings?.activeProgram || "fb3") === "cali" ? { ...CALI, start: settings?.caliStart || CALI.start } : { ...FB3, start: settings?.fbStart || FB3.start };
 // séance prévue aujourd'hui : { label, kind, keys } ou null. dowJs : 0 = dimanche ; dans les programmes, 0 = lundi.
 // Jours libres : combien de séances du programme restent à caser cette semaine
 export function freeLeft(settings, date, dowJs, week) {
   const list = Array.isArray(settings?.programs) ? settings.programs : [];
   const act = settings?.activeProgram || "fb3";
-  const prog = list.find((p) => p && p.id === act && !["b7", "att", "w30", "b7b", "b7n", "fb3"].includes(p.id)) || { ...FB3, start: settings?.fbStart || FB3.start };
+  const prog = list.find((p) => p && p.id === act && !["b7", "att", "w30", "b7b", "b7n", "fb3", "cali"].includes(p.id)) || builtinProg(settings);
   if (prog.start && date < prog.start) return null;
   const dow = (dowJs + 6) % 7;
   const mon = new Date(Date.parse(date + "T12:00:00Z") - dow * 864e5).toISOString().slice(0, 10);
@@ -46,7 +49,7 @@ export function freeLeft(settings, date, dowJs, week) {
 export function plannedToday(settings, date, dowJs) {
   const list = Array.isArray(settings?.programs) ? settings.programs : [];
   const act = settings?.activeProgram || "fb3";
-  const prog = list.find((p) => p && p.id === act && !["b7", "att", "w30", "b7b", "b7n", "fb3"].includes(p.id)) || { ...FB3, start: settings?.fbStart || FB3.start };
+  const prog = list.find((p) => p && p.id === act && !["b7", "att", "w30", "b7b", "b7n", "fb3", "cali"].includes(p.id)) || builtinProg(settings);
   if (prog.start && date < prog.start) return null;
   const dow = (dowJs + 6) % 7, item = (prog.plan || []).find((x) => Number(x.dow) === dow);
   const ses = item && prog.sessions?.[item.k];
